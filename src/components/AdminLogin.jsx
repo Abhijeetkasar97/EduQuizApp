@@ -15,7 +15,7 @@ function AdminLogin() {
     setError('');
 
     // Check for specific admin credentials
-    if (formData.email === 'sapnapks1@gmail.com' && formData.password === 'sapna@08') {
+    if (formData.email === 'abhijeetkasar97@gmail.com' && formData.password === 'Nath@12345') {
       // Store admin session
       sessionStorage.setItem('isAdmin', 'true');
       navigate('/admin-panel');
