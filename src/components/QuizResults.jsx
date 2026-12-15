@@ -17,6 +17,8 @@ function QuizResults({ quizId }) {
           ...result
         }));
         setResults(formattedResults.sort((a, b) => b.score - a.score));
+      } else {
+        setResults([]);
       }
       setLoading(false);
     });
@@ -71,7 +73,7 @@ function QuizResults({ quizId }) {
                 </div>
                 <div className="text-right">
                   <div className="text-2xl font-bold text-teal-400">
-                    {Math.round((result.score / result.totalQuestions) * 100)}%
+                    {result.totalQuestions ? Math.round((result.score / result.totalQuestions) * 100) : 0}%
                   </div>
                   <div className="text-sm text-gray-400">
                     {new Date(result.completedAt).toLocaleDateString()}

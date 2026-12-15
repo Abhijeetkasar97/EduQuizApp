@@ -2,7 +2,7 @@ import Particles, { initParticlesEngine } from "@tsparticles/react";
 import { useEffect, useMemo, useState } from "react";
 import { loadSlim } from "@tsparticles/slim";
 
-const ParticlesComponent = ({ id, theme }) => {
+const ParticlesComponent = ({ id, theme, className = '' }) => {
   const [init, setInit] = useState(false);
 
   useEffect(() => {
@@ -13,9 +13,7 @@ const ParticlesComponent = ({ id, theme }) => {
     });
   }, []);
 
-  const particlesLoaded = (container) => {
-    console.log(container);
-  };
+  const particlesLoaded = () => {};
 
   const options = useMemo(
     () => ({
@@ -48,10 +46,10 @@ const ParticlesComponent = ({ id, theme }) => {
       },
       particles: {
         color: {
-          value: theme === '#FFFFFF' ? "#2D3748" : "#FFFFFF",
+          value: theme === 'light' ? "#E2E8F0" : "#FFFFFF",
         },
         links: {
-          color: theme === 'FFFFFF' ? "#2D3748" : "#FFFFFF",
+          color: theme === 'light' ? "#CBD5E1" : "#FFFFFF",
           distance: 150,
           enable: true,
           opacity: 0.3,
@@ -88,7 +86,9 @@ const ParticlesComponent = ({ id, theme }) => {
     [theme],
   );
 
-  return <Particles id={id} init={particlesLoaded} options={options} />; 
+  if (!init) return null;
+
+  return <Particles id={id} className={className} particlesLoaded={particlesLoaded} options={options} />;
 };
 
 export default ParticlesComponent;

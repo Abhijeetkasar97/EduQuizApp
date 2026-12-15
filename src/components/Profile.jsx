@@ -18,6 +18,7 @@ const INTERESTS = [
 
 function Profile({ studentId, studentData }) {
   const [isEditing, setIsEditing] = useState(false);
+  const [statusMessage, setStatusMessage] = useState(null);
   const [formData, setFormData] = useState({
     name: studentData?.name || '',
     email: studentData?.email || '',
@@ -42,11 +43,14 @@ function Profile({ studentId, studentData }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setStatusMessage(null);
     try {
       await set(ref(database, `students/${studentId}/profile`), formData);
       setIsEditing(false);
+      setStatusMessage({ type: 'success', text: 'Profile updated successfully!' });
     } catch (error) {
       console.error('Error updating profile:', error);
+      setStatusMessage({ type: 'error', text: 'Failed to update profile. Please try again.' });
     }
   };
 
@@ -68,12 +72,27 @@ function Profile({ studentId, studentData }) {
             Profile
           </h2>
           <button
-            onClick={() => setIsEditing(true)}
+            onClick={() => {
+              setStatusMessage(null);
+              setIsEditing(true);
+            }}
             className="px-4 py-2 bg-purple-500 text-white rounded-lg hover:bg-purple-600 transition-colors"
           >
             Edit Profile
           </button>
         </div>
+
+        {statusMessage && (
+          <div
+            className={`mb-6 p-3 rounded-lg text-sm ${
+              statusMessage.type === 'success'
+                ? 'bg-green-500/20 text-green-300 border border-green-500/30'
+                : 'bg-red-500/20 text-red-300 border border-red-500/30'
+            }`}
+          >
+            {statusMessage.text}
+          </div>
+        )}
 
         <div className="space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

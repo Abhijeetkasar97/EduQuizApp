@@ -61,24 +61,35 @@ function VocabularyGame() {
   }, []);
 
   const handleGuessSubmit = () => {
-    if (!userGuess.trim()) return;
-    
-    const similarity = calculateSimilarity(userGuess.toLowerCase(), currentWord.meaning.toLowerCase());
-    if (similarity >= 0.7) {
+    if (!userGuess.trim() || !currentWord) return;
+
+    const similarity = calculateSimilarity(userGuess, currentWord.meaning);
+    if (similarity >= 0.4) {
       setScore(prev => prev + 10);
       setFeedback({ type: 'success', message: 'Great job! Your understanding is correct!' });
     } else {
-      setFeedback({ type: 'error', message: 'Not quite right. Try another word!' });
+      setFeedback({ type: 'error', message: 'Not quite right. Review the meaning and try the next word!' });
     }
     setShowMeaning(true);
   };
 
-  // Simple string similarity calculation
   const calculateSimilarity = (str1, str2) => {
-    const words1 = str1.split(' ');
-    const words2 = str2.split(' ');
-    const commonWords = words1.filter(word => words2.includes(word));
-    return commonWords.length / Math.max(words1.length, words2.length);
+    const stopWords = new Set(['a', 'an', 'the', 'to', 'of', 'for', 'in', 'on', 'or', 'and', 'is', 'be', 'with', 'very', 'that', 'from']);
+    const tokenize = (text) =>
+      text
+        .toLowerCase()
+        .replace(/[^a-z0-9\s]/g, '')
+        .split(/\s+/)
+        .filter((w) => w && !stopWords.has(w));
+
+    const words1 = tokenize(str1);
+    const words2 = tokenize(str2);
+    if (words1.length === 0 || words2.length === 0) return 0;
+
+    const commonWords = words1.filter((word) =>
+      words2.some((target) => target.includes(word) || word.includes(target))
+    );
+    return commonWords.length / Math.min(words1.length, words2.length);
   };
 
   return (
@@ -109,6 +120,11 @@ function VocabularyGame() {
                   type="text"
                   value={userGuess}
                   onChange={(e) => setUserGuess(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !showMeaning) {
+                      handleGuessSubmit();
+                    }
+                  }}
                   className="w-full bg-gray-700 text-white px-4 py-2 rounded-lg focus:ring-2 focus:ring-teal-500 focus:outline-none"
                   placeholder="Type your guess here..."
                   disabled={showMeaning}

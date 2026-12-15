@@ -34,7 +34,7 @@ function AppContent() {
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900 transition-colors duration-300">
       {location.pathname === '/' && <Navbar theme={theme} toggleTheme={toggleTheme} />}
-      <ParticlesComponent id="particles" className="absolute inset-0 z-0" theme={theme} />
+      <ParticlesComponent id="particles" className="fixed inset-0 z-0 pointer-events-none" theme={theme} />
       <Routes>
         <Route path="/" element={<LandingPage />} />
         <Route path="/auth" element={<AuthForm />} />
@@ -50,7 +50,7 @@ function AppContent() {
 
 function App() {
   return (
-    <Router>
+    <Router future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       <AppContent />
     </Router>
   );

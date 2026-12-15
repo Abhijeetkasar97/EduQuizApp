@@ -1,8 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ref, get, update } from 'firebase/database';
 import { database, auth } from '../firebase';
-import { Timer, AlertCircle, CheckCircle, XCircle, Trophy, ArrowRight, Home } from 'lucide-react';
+import { Timer, AlertCircle, CheckCircle, XCircle, Trophy, ArrowRight, Home, RotateCcw } from 'lucide-react';
 
 function QuizGame() {
   const { quizId } = useParams();
@@ -20,16 +20,48 @@ function QuizGame() {
   const [feedback, setFeedback] = useState(null);
   const [error, setError] = useState(null);
 
+  const scoreRef = useRef(0);
+  const answeredRef = useRef([]);
+  const totalTimeLeftRef = useRef(0);
+  const completedRef = useRef(false);
+  const nextTimerRef = useRef(null);
+
+  const clearNextTimer = () => {
+    if (nextTimerRef.current) {
+      clearTimeout(nextTimerRef.current);
+      nextTimerRef.current = null;
+    }
+  };
+
+  const resetAndStartQuiz = useCallback((quizData, quizQuestions) => {
+    clearNextTimer();
+    completedRef.current = false;
+    scoreRef.current = 0;
+    answeredRef.current = [];
+    const totalSeconds = (parseInt(quizData.timeLimit, 10) || 10) * 60;
+    totalTimeLeftRef.current = totalSeconds;
+
+    setScore(0);
+    setCurrentQuestionIndex(0);
+    setSelectedAnswer(null);
+    setFeedback(null);
+    setAnsweredQuestions([]);
+    setShowResult(false);
+    setTimeLeft(parseInt(quizQuestions[0]?.timeLimit, 10) || 30);
+    setTotalTimeLeft(totalSeconds);
+  }, []);
+
   useEffect(() => {
     const loadQuiz = async () => {
       try {
         setLoading(true);
         setError(null);
 
-        // Fetch quiz details
-        const quizRef = ref(database, `quizzes/${quizId}`);
-        const quizSnapshot = await get(quizRef);
-        
+        const [quizSnapshot, questionsSnapshot] = await Promise.all([
+          get(ref(database, `quizzes/${quizId}`)),
+          get(ref(database, `quizQuestions/${quizId}`)),
+        ]);
+
         if (!quizSnapshot.exists()) {
           throw new Error('Quiz not found');
         }
@@ -37,158 +69,212 @@ function QuizGame() {
         const quizData = quizSnapshot.val();
         setQuiz(quizData);
 
-        // Fetch quiz questions from the provided API
-        const response = await fetch('https://education-quiz-app-default-rtdb.firebaseio.com/quizQuestions.json');
-        if (!response.ok) {
-          throw new Error('Failed to fetch questions');
+        if (!questionsSnapshot.exists()) {
+          throw new Error('No questions found for this quiz');
         }
 
-        const questionsData = await response.json();
-        
-        // Find the questions for this specific quiz
-        const quizQuestions = questionsData[quizId] || [];
+        const rawQuestions = questionsSnapshot.val();
+        const quizQuestions = (Array.isArray(rawQuestions) ? rawQuestions : Object.values(rawQuestions))
+          .filter((q) => q && q.question && Array.isArray(q.options) && q.options.length > 0);
+
         if (!quizQuestions.length) {
           throw new Error('No questions found for this quiz');
         }
 
         setQuestions(quizQuestions);
-        setTimeLeft(quizQuestions[0].timeLimit);
-        setTotalTimeLeft(parseInt(quizData.timeLimit) * 60); // Convert minutes to seconds
+        resetAndStartQuiz(quizData, quizQuestions);
         setLoading(false);
-      } catch (error) {
-        console.error('Error loading quiz:', error);
-        setError(error.message);
+      } catch (err) {
+        console.error('Error loading quiz:', err);
+        setError(err.message);
         setLoading(false);
       }
     };
 
     loadQuiz();
-  }, [quizId]);
+    return () => clearNextTimer();
+  }, [quizId, resetAndStartQuiz]);
 
+  const handleQuizComplete = useCallback(async () => {
+    if (completedRef.current) return;
+    completedRef.current = true;
+    clearNextTimer();
+
+    const finalScore = scoreRef.current;
+    const totalQuestions = questions.length;
+    setShowResult(true);
+
+    const user = auth.currentUser;
+    if (!user || !quiz || totalQuestions === 0) return;
+
+    const studentRef = ref(database, `students/${user.uid}`);
+    const quizResultRef = ref(database, `quizResults/${quizId}/${user.uid}`);
+
+    const pointsPerQuestion = parseInt(quiz.points, 10) || 0;
+    const earnedPoints = finalScore * pointsPerQuestion;
+    const totalAllocated = (parseInt(quiz.timeLimit, 10) || 10) * 60;
+    const timeTaken = Math.max(0, totalAllocated - totalTimeLeftRef.current);
+
+    try {
+      const studentSnapshot = await get(studentRef);
+      const studentData = studentSnapshot.val() || {};
+
+      const existingHistory = Array.isArray(studentData.quizHistory)
+        ? [...studentData.quizHistory]
+        : studentData.quizHistory
+        ? Object.values(studentData.quizHistory)
+        : [];
+
+      const result = {
+        score: finalScore,
+        totalQuestions,
+        points: earnedPoints,
+        category: quiz.category || quiz.title || 'Live Quiz',
+        date: new Date().toISOString(),
+        completedAt: new Date().toISOString(),
+        studentName: studentData.name || user.displayName || 'Anonymous',
+        timeTaken,
+      };
+
+      existingHistory.push(result);
+
+      await Promise.all([
+        update(studentRef, {
+          name: studentData.name || user.displayName || user.email?.split('@')[0] || 'Student',
+          email: studentData.email || user.email || '',
+          points: (studentData.points || 0) + earnedPoints,
+          quizzesCompleted: (studentData.quizzesCompleted || 0) + 1,
+          quizHistory: existingHistory,
+          [`completedQuizzes/${quizId}`]: result,
+        }),
+        update(quizResultRef, result),
+      ]);
+    } catch (err) {
+      console.error('Error saving results:', err);
+    }
+  }, [questions.length, quiz, quizId]);
+
+  // Overall quiz countdown
   useEffect(() => {
-    if (totalTimeLeft === null || showResult) return;
+    if (loading || showResult || questions.length === 0 || totalTimeLeft === null) return;
 
-    const timer = setInterval(() => {
+    if (totalTimeLeft <= 0) {
+      handleQuizComplete();
+      return;
+    }
+
+    const timer = setTimeout(() => {
       setTotalTimeLeft((prev) => {
-        if (prev <= 1) {
-          handleQuizComplete();
-          return 0;
-        }
-        return prev - 1;
+        const next = Math.max(0, (prev || 0) - 1);
+        totalTimeLeftRef.current = next;
+        return next;
       });
     }, 1000);
 
-    return () => clearInterval(timer);
-  }, [totalTimeLeft, showResult]);
+    return () => clearTimeout(timer);
+  }, [loading, showResult, questions.length, totalTimeLeft, handleQuizComplete]);
 
+  const handleNextQuestion = useCallback(
+    (indexAtCall) => {
+      clearNextTimer();
+      if (indexAtCall >= questions.length - 1) {
+        handleQuizComplete();
+      } else {
+        const nextIndex = indexAtCall + 1;
+        setCurrentQuestionIndex(nextIndex);
+        setSelectedAnswer(null);
+        setTimeLeft(parseInt(questions[nextIndex]?.timeLimit, 10) || 30);
+        setFeedback(null);
+      }
+    },
+    [questions, handleQuizComplete]
+  );
+
+  // Per-question countdown
   useEffect(() => {
-    if (timeLeft === null || showResult || selectedAnswer !== null) return;
+    if (loading || showResult || selectedAnswer !== null || feedback || timeLeft === null) return;
 
-    const timer = setInterval(() => {
-      setTimeLeft((prev) => {
-        if (prev <= 1) {
-          handleAnswerTimeout();
-          return null;
-        }
-        return prev - 1;
+    if (timeLeft <= 0) {
+      const activeQ = questions[currentQuestionIndex];
+      if (!activeQ) return;
+
+      const correctText = activeQ.options?.[activeQ.correctAnswer] ?? '';
+      setFeedback({
+        type: 'timeout',
+        message: `Time's up! Correct answer: ${correctText}`,
       });
+
+      const record = {
+        question: activeQ.question,
+        selectedAnswer: null,
+        selectedText: null,
+        correctAnswer: activeQ.correctAnswer,
+        correctText,
+        isCorrect: false,
+        timeout: true,
+      };
+      const updated = [...answeredRef.current, record];
+      answeredRef.current = updated;
+      setAnsweredQuestions(updated);
+
+      nextTimerRef.current = setTimeout(() => {
+        handleNextQuestion(currentQuestionIndex);
+      }, 1500);
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      setTimeLeft((prev) => (prev !== null ? prev - 1 : null));
     }, 1000);
 
-    return () => clearInterval(timer);
-  }, [timeLeft, showResult, selectedAnswer]);
-
-  const handleAnswerTimeout = () => {
-    if (!questions[currentQuestionIndex]) return;
-    
-    setFeedback({
-      type: 'timeout',
-      message: 'Time\'s up! Moving to next question...'
-    });
-    setAnsweredQuestions([...answeredQuestions, {
-      question: questions[currentQuestionIndex].question,
-      selectedAnswer: null,
-      correctAnswer: questions[currentQuestionIndex].correctAnswer,
-      isCorrect: false,
-      timeout: true
-    }]);
-    setTimeout(handleNextQuestion, 1500);
-  };
+    return () => clearTimeout(timer);
+  }, [timeLeft, loading, showResult, selectedAnswer, feedback, questions, currentQuestionIndex, handleNextQuestion]);
 
   const handleAnswerSelect = (answerIndex) => {
-    if (selectedAnswer !== null || !questions[currentQuestionIndex]) return;
-    
+    if (selectedAnswer !== null || feedback || !questions[currentQuestionIndex]) return;
+
+    const activeQ = questions[currentQuestionIndex];
     setSelectedAnswer(answerIndex);
 
-    const isCorrect = answerIndex === questions[currentQuestionIndex].correctAnswer;
+    const isCorrect = answerIndex === activeQ.correctAnswer;
+    const correctText = activeQ.options?.[activeQ.correctAnswer] ?? '';
+
     if (isCorrect) {
-      setScore((prev) => prev + 1);
+      scoreRef.current += 1;
+      setScore(scoreRef.current);
       setFeedback({
         type: 'correct',
-        message: 'Correct! Well done!'
+        message: 'Correct! Well done!',
       });
     } else {
       setFeedback({
         type: 'incorrect',
-        message: 'Incorrect! The correct answer is highlighted.'
+        message: `Incorrect! Correct answer: ${correctText}`,
       });
     }
 
-    setAnsweredQuestions([...answeredQuestions, {
-      question: questions[currentQuestionIndex].question,
+    const record = {
+      question: activeQ.question,
       selectedAnswer: answerIndex,
-      correctAnswer: questions[currentQuestionIndex].correctAnswer,
+      selectedText: activeQ.options?.[answerIndex] ?? '',
+      correctAnswer: activeQ.correctAnswer,
+      correctText,
       isCorrect,
-      timeout: false
-    }]);
-
-    setTimeout(handleNextQuestion, 2000);
-  };
-
-  const handleQuizComplete = async () => {
-    const user = auth.currentUser;
-    if (!user || !quiz) return;
-
-    const studentRef = ref(database, `students/${user.uid}`);
-    const quizResultRef = ref(database, `quizResults/${quizId}/${user.uid}`);
-    
-    const result = {
-      score,
-      totalQuestions: questions.length,
-      completedAt: new Date().toISOString(),
-      studentName: user.displayName || 'Anonymous',
-      timeTaken: quiz.timeLimit * 60 - totalTimeLeft
+      timeout: false,
     };
+    const updated = [...answeredRef.current, record];
+    answeredRef.current = updated;
+    setAnsweredQuestions(updated);
 
-    try {
-      await Promise.all([
-        update(studentRef, {
-          points: (score * parseInt(quiz.points || 0)),
-          quizzesCompleted: (prev) => (prev || 0) + 1,
-          [`completedQuizzes/${quizId}`]: result
-        }),
-        update(quizResultRef, result)
-      ]);
-    } catch (error) {
-      console.error('Error saving results:', error);
-    }
-
-    setShowResult(true);
-  };
-
-  const handleNextQuestion = () => {
-    if (currentQuestionIndex === questions.length - 1) {
-      handleQuizComplete();
-    } else {
-      setCurrentQuestionIndex((prev) => prev + 1);
-      setSelectedAnswer(null);
-      setTimeLeft(questions[currentQuestionIndex + 1]?.timeLimit || 30);
-      setFeedback(null);
-    }
+    nextTimerRef.current = setTimeout(() => {
+      handleNextQuestion(currentQuestionIndex);
+    }, 1800);
   };
 
   const formatTime = (seconds) => {
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
+    const safeSeconds = Math.max(0, seconds || 0);
+    const mins = Math.floor(safeSeconds / 60);
+    const secs = safeSeconds % 60;
     return `${mins}:${secs.toString().padStart(2, '0')}`;
   };
 
@@ -202,8 +288,8 @@ function QuizGame() {
 
   if (error) {
     return (
-      <div className="min-h-screen bg-gray-900 flex items-center justify-center">
-        <div className="bg-gray-800/90 backdrop-blur-sm rounded-xl p-8 max-w-md w-full shadow-xl border border-red-500/20 text-center">
+      <div className="min-h-screen bg-gray-900 flex items-center justify-center p-4">
+        <div className="relative z-10 bg-gray-800/90 backdrop-blur-sm rounded-xl p-8 max-w-md w-full shadow-xl border border-red-500/20 text-center">
           <AlertCircle className="h-12 w-12 text-red-400 mx-auto mb-4" />
           <h2 className="text-xl font-bold text-white mb-4">Error Loading Quiz</h2>
           <p className="text-gray-300 mb-6">{error}</p>
@@ -220,19 +306,19 @@ function QuizGame() {
   }
 
   if (showResult) {
-    const percentage = Math.round((score / questions.length) * 100);
-    const earnedPoints = score * parseInt(quiz?.points || 0);
+    const percentage = questions.length > 0 ? Math.round((score / questions.length) * 100) : 0;
+    const earnedPoints = score * (parseInt(quiz?.points, 10) || 0);
 
     return (
       <div className="min-h-screen bg-gray-900 flex items-center justify-center p-4">
-        <div className="bg-gray-800/90 backdrop-blur-sm rounded-xl p-8 max-w-3xl w-full shadow-xl border border-teal-500/20">
+        <div className="relative z-10 bg-gray-800/90 backdrop-blur-sm rounded-xl p-8 max-w-3xl w-full shadow-xl border border-teal-500/20 my-8">
           <div className="text-center mb-8">
             <Trophy className="h-16 w-16 text-yellow-400 mx-auto mb-4" />
             <h2 className="text-3xl font-bold text-white mb-2">Quiz Complete!</h2>
             <div className="flex items-center justify-center space-x-8 mt-6">
               <div className="text-center">
                 <p className="text-5xl font-bold text-teal-400 mb-1">{percentage}%</p>
-                <p className="text-gray-400">Score</p>
+                <p className="text-gray-400">Score ({score}/{questions.length})</p>
               </div>
               <div className="text-center">
                 <p className="text-5xl font-bold text-yellow-400 mb-1">{earnedPoints}</p>
@@ -241,13 +327,13 @@ function QuizGame() {
             </div>
           </div>
 
-          <div className="space-y-4 mb-8">
+          <div className="space-y-4 mb-8 max-h-[380px] overflow-y-auto pr-1">
             {answeredQuestions.map((answer, index) => (
               <div key={index} className="bg-gray-700/50 rounded-lg p-4">
                 <p className="text-white mb-2">
                   <span className="text-gray-400">Q{index + 1}.</span> {answer.question}
                 </p>
-                <div className="flex items-center">
+                <div className="flex items-center mb-1">
                   {answer.timeout ? (
                     <Timer className="h-5 w-5 text-yellow-400 mr-2" />
                   ) : answer.isCorrect ? (
@@ -255,14 +341,28 @@ function QuizGame() {
                   ) : (
                     <XCircle className="h-5 w-5 text-red-400 mr-2" />
                   )}
-                  <p className={`text-sm ${
-                    answer.timeout ? 'text-yellow-400' : 
-                    answer.isCorrect ? 'text-green-400' : 'text-red-400'
-                  }`}>
-                    {answer.timeout ? 'Time Out' : 
-                     answer.isCorrect ? 'Correct' : 'Incorrect'}
+                  <p
+                    className={`text-sm font-medium ${
+                      answer.timeout
+                        ? 'text-yellow-400'
+                        : answer.isCorrect
+                        ? 'text-green-400'
+                        : 'text-red-400'
+                    }`}
+                  >
+                    {answer.timeout ? 'Time Out' : answer.isCorrect ? 'Correct' : 'Incorrect'}
                   </p>
                 </div>
+                {!answer.timeout && (
+                  <p className="text-xs text-gray-300">
+                    Your answer: <span className={answer.isCorrect ? 'text-green-300' : 'text-red-300'}>{answer.selectedText}</span>
+                  </p>
+                )}
+                {!answer.isCorrect && answer.correctText && (
+                  <p className="text-xs text-teal-300 mt-1">
+                    Correct answer: {answer.correctText}
+                  </p>
+                )}
               </div>
             ))}
           </div>
@@ -276,10 +376,10 @@ function QuizGame() {
               Dashboard
             </button>
             <button
-              onClick={() => window.location.reload()}
+              onClick={() => resetAndStartQuiz(quiz, questions)}
               className="flex items-center bg-teal-500 text-white px-6 py-3 rounded-lg hover:bg-teal-600 transition-colors"
             >
-              <ArrowRight className="h-5 w-5 mr-2" />
+              <RotateCcw className="h-5 w-5 mr-2" />
               Try Again
             </button>
           </div>
@@ -291,10 +391,12 @@ function QuizGame() {
   const currentQuestion = questions[currentQuestionIndex];
   if (!currentQuestion) return null;
 
+  const isRevealed = selectedAnswer !== null || feedback !== null;
+
   return (
     <div className="min-h-screen bg-gray-900 flex items-center justify-center p-4">
-      <div className="bg-gray-800/90 backdrop-blur-sm rounded-xl p-8 max-w-3xl w-full shadow-xl border border-teal-500/20">
-        <div className="flex justify-between items-center mb-8">
+      <div className="relative z-10 bg-gray-800/90 backdrop-blur-sm rounded-xl p-8 max-w-3xl w-full shadow-xl border border-teal-500/20">
+        <div className="flex flex-wrap justify-between items-center gap-4 mb-8">
           <div>
             <h2 className="text-2xl font-bold text-white">{quiz?.title}</h2>
             <p className="text-gray-400">Question {currentQuestionIndex + 1} of {questions.length}</p>
@@ -312,19 +414,30 @@ function QuizGame() {
         </div>
 
         {feedback && (
-          <div className={`mb-6 p-4 rounded-lg ${
-            feedback.type === 'correct' ? 'bg-green-500/20 text-green-400' :
-            feedback.type === 'incorrect' ? 'bg-red-500/20 text-red-400' :
-            'bg-yellow-500/20 text-yellow-400'
-          }`}>
-            {feedback.message}
+          <div
+            className={`mb-6 p-4 rounded-lg flex flex-wrap items-center justify-between gap-3 ${
+              feedback.type === 'correct'
+                ? 'bg-green-500/20 text-green-400'
+                : feedback.type === 'incorrect'
+                ? 'bg-red-500/20 text-red-400'
+                : 'bg-yellow-500/20 text-yellow-400'
+            }`}
+          >
+            <span>{feedback.message}</span>
+            <button
+              onClick={() => handleNextQuestion(currentQuestionIndex)}
+              className="inline-flex items-center px-3 py-1.5 rounded-md bg-white/15 hover:bg-white/25 text-white text-xs font-medium transition-colors"
+            >
+              {currentQuestionIndex < questions.length - 1 ? 'Next' : 'Finish'}
+              <ArrowRight className="w-3.5 h-3.5 ml-1" />
+            </button>
           </div>
         )}
 
         <div className="mb-8">
-          <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center justify-between gap-4 mb-4">
             <p className="text-xl text-white">{currentQuestion.question}</p>
-            <div className="flex items-center bg-gray-700 px-3 py-1 rounded-lg">
+            <div className="flex items-center bg-gray-700 px-3 py-1 rounded-lg shrink-0">
               <Timer className="h-4 w-4 text-teal-400 mr-2" />
               <span className="text-white font-mono">{timeLeft}s</span>
             </div>
@@ -334,20 +447,18 @@ function QuizGame() {
               <button
                 key={index}
                 onClick={() => handleAnswerSelect(index)}
-                disabled={selectedAnswer !== null}
+                disabled={isRevealed}
                 className={`p-4 rounded-lg text-left transition-all ${
-                  selectedAnswer === null
+                  !isRevealed
                     ? 'bg-gray-700 hover:bg-gray-600 text-white hover:scale-[1.02]'
-                    : selectedAnswer === index
-                    ? index === currentQuestion.correctAnswer
-                      ? 'bg-green-500 text-white scale-[1.02]'
-                      : 'bg-red-500 text-white'
                     : index === currentQuestion.correctAnswer
                     ? 'bg-green-500 text-white scale-[1.02]'
+                    : selectedAnswer === index
+                    ? 'bg-red-500 text-white'
                     : 'bg-gray-700 text-white opacity-50'
                 }`}
               >
-                <span className="text-sm text-gray-400 block mb-1">Option {index + 1}</span>
+                <span className="text-sm text-gray-300 block mb-1">Option {index + 1}</span>
                 {option}
               </button>
             ))}
@@ -357,10 +468,10 @@ function QuizGame() {
         <div className="flex justify-between items-center">
           <div className="flex items-center">
             <AlertCircle className="h-5 w-5 text-yellow-400 mr-2" />
-            <p className="text-gray-400">Select your answer before time runs out</p>
+            <p className="text-gray-400 text-sm">Select your answer before time runs out</p>
           </div>
           <div className="flex items-center space-x-2">
-            <p className="text-gray-400">Points per question:</p>
+            <p className="text-gray-400 text-sm">Points per question:</p>
             <span className="text-teal-400 font-bold">{quiz?.points || 0}</span>
           </div>
         </div>

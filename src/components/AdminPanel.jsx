@@ -13,7 +13,7 @@ function AdminPanel() {
     category: '',
     points: '',
     numberOfQuestions: '',
-    timeLimit: '30',
+    timeLimit: '10',
     description: ''
   });
   const [loading, setLoading] = useState(false);
@@ -29,7 +29,7 @@ function AdminPanel() {
     }
 
     const quizzesRef = ref(database, 'quizzes');
-    onValue(quizzesRef, (snapshot) => {
+    const unsubscribe = onValue(quizzesRef, (snapshot) => {
       const data = snapshot.val();
       if (data) {
         const quizzesList = Object.entries(data).map(([id, quiz]) => ({
@@ -37,8 +37,12 @@ function AdminPanel() {
           ...quiz
         }));
         setActiveQuizzes(quizzesList);
+      } else {
+        setActiveQuizzes([]);
       }
     });
+
+    return () => unsubscribe();
   }, [navigate]);
 
   const handleLogout = () => {
@@ -65,7 +69,7 @@ function AdminPanel() {
         category: '',
         points: '',
         numberOfQuestions: '',
-        timeLimit: '30',
+        timeLimit: '10',
         description: ''
       });
 
@@ -167,6 +171,7 @@ function AdminPanel() {
                       <input
                         type="number"
                         required
+                        min="1"
                         className="w-full px-4 py-3 rounded-lg border border-white/20 bg-black/40 text-white placeholder-gray-400 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 transition-all duration-200"
                         value={quizData.points}
                         onChange={(e) => setQuizData({ ...quizData, points: e.target.value })}
@@ -176,17 +181,17 @@ function AdminPanel() {
 
                     <div>
                       <label className="block text-sm font-medium text-gray-300 mb-1">
-                        Time Limit (seconds)
+                        Time Limit (minutes)
                       </label>
                       <input
                         type="number"
                         required
-                        min="30"
-                        max="3600"
+                        min="1"
+                        max="180"
                         className="w-full px-4 py-3 rounded-lg border border-white/20 bg-black/40 text-white placeholder-gray-400 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 transition-all duration-200"
                         value={quizData.timeLimit}
                         onChange={(e) => setQuizData({ ...quizData, timeLimit: e.target.value })}
-                        placeholder="Enter time limit"
+                        placeholder="Enter time limit in minutes"
                       />
                     </div>
                   </div>
@@ -229,6 +234,9 @@ function AdminPanel() {
                   <h2 className="text-2xl font-bold text-white">Active Quizzes</h2>
                 </div>
                 
+                {activeQuizzes.length === 0 ? (
+                  <p className="text-gray-400 text-sm">No quizzes created yet. Use the form above to create your first quiz.</p>
+                ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                   {activeQuizzes.map((quiz) => (
                     <div key={quiz.id} className="group bg-black/40 rounded-lg p-6 border border-white/10 hover:border-teal-500/50 transition-all duration-300 hover:transform hover:scale-[1.02]">
@@ -244,7 +252,7 @@ function AdminPanel() {
                         </p>
                         <p className="text-sm text-gray-300 flex items-center">
                           <Clock className="w-4 h-4 mr-2 text-teal-400" />
-                          {quiz.timeLimit}s
+                          {quiz.timeLimit} min
                         </p>
                         <p className="text-sm text-gray-300 flex items-center">
                           <AlertCircle className="w-4 h-4 mr-2 text-teal-400" />
@@ -280,6 +288,7 @@ function AdminPanel() {
                     </div>
                   ))}
                 </div>
+                )}
               </div>
             </>
           ) : (

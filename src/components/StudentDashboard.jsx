@@ -33,49 +33,73 @@ function StudentDashboard() {
   }, []);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
+    let unsubStudent = null;
+    let unsubStudents = null;
+    let unsubQuizzes = null;
+
+    const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
+      if (unsubStudent) unsubStudent();
+      if (unsubStudents) unsubStudents();
+      if (unsubQuizzes) unsubQuizzes();
+
       if (!user) {
         navigate('/');
         return;
       }
 
-      // Fetch student data including profile and interests
       const studentRef = ref(database, `students/${user.uid}`);
-      onValue(studentRef, (snapshot) => {
+      unsubStudent = onValue(studentRef, (snapshot) => {
         const data = snapshot.val();
         if (data) {
           setStudentData({ ...data, uid: user.uid });
+        } else {
+          setStudentData({
+            uid: user.uid,
+            name: user.displayName || user.email?.split('@')[0] || 'Student',
+            email: user.email || '',
+            points: 0,
+            quizzesCompleted: 0,
+          });
         }
       });
 
-      // Fetch leaderboard data
       const studentsRef = ref(database, 'students');
-      onValue(studentsRef, (snapshot) => {
+      unsubStudents = onValue(studentsRef, (snapshot) => {
         const data = snapshot.val();
         if (data) {
           const students = Object.values(data);
-          const sortedStudents = students.sort((a, b) => b.points - a.points).slice(0, 5);
+          const sortedStudents = students
+            .sort((a, b) => (b.points || 0) - (a.points || 0))
+            .slice(0, 5);
           setLeaderboard(sortedStudents);
+        } else {
+          setLeaderboard([]);
         }
       });
 
-      // Fetch active quizzes from your database
       const quizRef = ref(database, 'quizzes');
-      onValue(quizRef, (snapshot) => {
+      unsubQuizzes = onValue(quizRef, (snapshot) => {
         if (snapshot.exists()) {
           const quizzes = [];
           snapshot.forEach((child) => {
             quizzes.push({
               id: child.key,
-              ...child.val()
+              ...child.val(),
             });
           });
           setActiveQuizzes(quizzes);
+        } else {
+          setActiveQuizzes([]);
         }
       });
     });
 
-    return () => unsubscribe();
+    return () => {
+      unsubscribeAuth();
+      if (unsubStudent) unsubStudent();
+      if (unsubStudents) unsubStudents();
+      if (unsubQuizzes) unsubQuizzes();
+    };
   }, [navigate]);
 
   // Map user interests to quiz categories
@@ -101,54 +125,88 @@ function StudentDashboard() {
     }
   };
 
-  const QuizHistory = ({ history = [] }) => (
-    <div className="bg-gray-800/50 backdrop-blur-sm rounded-xl p-6 border border-purple-500/20">
-      <div className="flex items-center justify-between mb-6">
-        <div className="flex items-center">
-          <History className="h-6 w-6 text-blue-400 mr-2" />
-          <h2 className="text-xl font-bold text-white">Quiz History</h2>
-        </div>
-        <button
-          onClick={() => setShowHistory(false)}
-          className="text-gray-400 hover:text-white transition-colors duration-200"
-        >
-          Back to Quizzes
-        </button>
-      </div>
-      <div className="space-y-4 max-h-[600px] overflow-y-auto custom-scrollbar">
-        {history.map((quiz, index) => (
-          <div key={index} className="bg-gray-700/30 rounded-lg p-4 hover:bg-gray-700/40 transition-colors duration-200">
-            <div className="flex justify-between items-center mb-2">
-              <span className="text-white font-medium">
-                {new Date(quiz.date).toLocaleDateString()}
-              </span>
-              <span className="text-purple-400 font-bold">
-                {quiz.points} points
-              </span>
-            </div>
-            <div className="text-gray-300">
-              Score: {quiz.score}/{quiz.totalQuestions}
-              {quiz.category && <span className="ml-2 text-teal-400">• {quiz.category}</span>}
-            </div>
+  const QuizHistory = ({ history = [] }) => {
+    const normalizedHistory = Array.isArray(history)
+      ? history
+      : history
+      ? Object.values(history)
+      : [];
+
+    return (
+      <div className="bg-gray-800/50 backdrop-blur-sm rounded-xl p-6 border border-purple-500/20">
+        <div className="flex items-center justify-between mb-6">
+          <div className="flex items-center">
+            <History className="h-6 w-6 text-blue-400 mr-2" />
+            <h2 className="text-xl font-bold text-white">Quiz History</h2>
           </div>
-        )).reverse()}
+          <button
+            onClick={() => setShowHistory(false)}
+            className="text-gray-400 hover:text-white transition-colors duration-200"
+          >
+            Back to Quizzes
+          </button>
+        </div>
+        {normalizedHistory.length === 0 ? (
+          <p className="text-gray-400 text-center py-8">No quizzes completed yet. Start a quiz to see your history!</p>
+        ) : (
+          <div className="space-y-4 max-h-[600px] overflow-y-auto custom-scrollbar">
+            {[...normalizedHistory].reverse().map((quiz, index) => (
+              <div key={index} className="bg-gray-700/30 rounded-lg p-4 hover:bg-gray-700/40 transition-colors duration-200">
+                <div className="flex justify-between items-center mb-2">
+                  <span className="text-white font-medium">
+                    {quiz.date ? new Date(quiz.date).toLocaleDateString() : 'Completed'}
+                  </span>
+                  <span className="text-purple-400 font-bold">
+                    {quiz.points || 0} points
+                  </span>
+                </div>
+                <div className="text-gray-300">
+                  Score: {quiz.score}/{quiz.totalQuestions}
+                  {quiz.category && <span className="ml-2 text-teal-400">• {quiz.category}</span>}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
-    </div>
-  );
+    );
+  };
 
   const MainContent = () => {
     const userInterests = studentData?.profile?.interests || [];
     const completedQuizzes = studentData?.completedQuizzes || {};
 
-    const availableQuizzes = userInterests
+    const defaultInterests = [
+      'Linux',
+      'DevOps',
+      'Cloud Computing',
+      'Programming Languages',
+      'Networking',
+    ];
+    const displayInterests = userInterests.length > 0 ? userInterests : defaultInterests;
+
+    const availableQuizzes = displayInterests
       .filter(interest => interestToCategory[interest])
-      .map(interest => ({
-        interest,
-        category: interestToCategory[interest],
-        completed: completedQuizzes[interestToCategory[interest]]?.length || 0,
-        bestScore: completedQuizzes[interestToCategory[interest]]?.reduce((max, quiz) =>
-          Math.max(max, (quiz.score / quiz.totalQuestions) * 100), 0) || 0
-      }));
+      .map(interest => {
+        const category = interestToCategory[interest];
+        const rawAttempts = completedQuizzes[category];
+        const attempts = Array.isArray(rawAttempts)
+          ? rawAttempts
+          : rawAttempts
+          ? Object.values(rawAttempts)
+          : [];
+        const bestScore = attempts.reduce((max, quiz) => {
+          const pct = quiz?.totalQuestions ? (quiz.score / quiz.totalQuestions) * 100 : 0;
+          return Math.max(max, pct);
+        }, 0);
+
+        return {
+          interest,
+          category,
+          completed: attempts.length,
+          bestScore,
+        };
+      });
 
     return (
       <div className="space-y-8">
@@ -262,45 +320,57 @@ function StudentDashboard() {
                       View History
                     </button>
                   </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {activeQuizzes.map((quiz) => (
-                      <div key={quiz.id} className="bg-gray-700/30 rounded-lg p-6 hover:bg-gray-700/40 transition-colors duration-200">
-                        <div className="flex justify-between items-start mb-4">
-                          <h3 className="text-lg font-semibold text-white truncate pr-2">{quiz.title}</h3>
-                          <span className="bg-purple-500/20 text-purple-300 text-xs font-medium px-3 py-1 rounded-full">
-                            {quiz.category}
-                          </span>
-                        </div>
-                        <p className="text-gray-300 mb-4 text-sm line-clamp-3">{quiz.description}</p>
-                        <div className="flex items-center justify-between text-sm text-gray-400 mb-4">
-                          <div className="flex items-center">
-                            <Timer className="h-4 w-4 mr-2 text-blue-400" />
-                            {quiz.timeLimit} minutes
+                  {activeQuizzes.length === 0 ? (
+                    <p className="text-gray-400 text-sm py-4">No live quizzes available right now. Check back soon or try a category quiz below!</p>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {activeQuizzes.map((quiz) => (
+                        <div key={quiz.id} className="bg-gray-700/30 rounded-lg p-6 hover:bg-gray-700/40 transition-colors duration-200">
+                          <div className="flex justify-between items-start mb-4">
+                            <h3 className="text-lg font-semibold text-white truncate pr-2">{quiz.title}</h3>
+                            <span className="bg-purple-500/20 text-purple-300 text-xs font-medium px-3 py-1 rounded-full">
+                              {quiz.category}
+                            </span>
                           </div>
-                          <div className="flex items-center">
-                            <Star className="h-4 w-4 mr-2 text-yellow-400" />
-                            {quiz.points} points
+                          <p className="text-gray-300 mb-4 text-sm line-clamp-3">{quiz.description}</p>
+                          <div className="flex items-center justify-between text-sm text-gray-400 mb-4">
+                            <div className="flex items-center">
+                              <Timer className="h-4 w-4 mr-2 text-blue-400" />
+                              {quiz.timeLimit} minutes
+                            </div>
+                            <div className="flex items-center">
+                              <Star className="h-4 w-4 mr-2 text-yellow-400" />
+                              {quiz.points} points
+                            </div>
                           </div>
+                          <button
+                            onClick={() => navigate(`/quiz-game/${quiz.id}`)}
+                            className="w-full bg-teal-500 text-white px-6 py-2.5 rounded-lg hover:bg-teal-600 transition-colors duration-200 flex items-center justify-center font-medium"
+                          >
+                            Start Quiz
+                            <CheckCircle className="ml-2 h-4 w-4" />
+                          </button>
                         </div>
-                        <button
-                          onClick={() => navigate(`/quiz-game/${quiz.id}`)}
-                          className="w-full bg-teal-500 text-white px-6 py-2.5 rounded-lg hover:bg-teal-600 transition-colors duration-200 flex items-center justify-center font-medium"
-                        >
-                          Start Quiz
-                          <CheckCircle className="ml-2 h-4 w-4" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 {/* Based on Interest Quizzes Section */}
                 <div className="bg-gray-800/50 backdrop-blur-sm rounded-xl p-6 border border-purple-500/20">
-                  <div className="flex justify-between items-center mb-6">
+                  <div className="flex flex-wrap justify-between items-center gap-2 mb-6">
                     <div className="flex items-center">
                       <Star className="h-6 w-6 text-yellow-400 mr-2" />
                       <h2 className="text-xl font-bold text-white">Based on Interest Quizzes</h2>
                     </div>
+                    {userInterests.length === 0 && (
+                      <button
+                        onClick={() => navigate('/student-dashboard/profile')}
+                        className="text-sm text-teal-400 hover:text-teal-300 transition-colors"
+                      >
+                        Customize Interests →
+                      </button>
+                    )}
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {availableQuizzes.map(({ interest, category, completed, bestScore }) => (
@@ -431,11 +501,12 @@ function StudentDashboard() {
       {/* Main Content */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <Routes>
-          <Route path="/profile" element={<Profile studentId={studentData.uid} studentData={studentData} />} />
-          <Route path="/progress" element={<ProgressReport studentId={studentData.uid} />} />
-          <Route path="/quiz-game/:quizId" element={<QuizGame />} />
-          <Route path="/quiz/:category" element={<Quiz />} />
-          <Route path="/" element={<MainContent />} />
+          <Route path="profile" element={<Profile studentId={studentData.uid} studentData={studentData} />} />
+          <Route path="progress" element={<ProgressReport studentId={studentData.uid} />} />
+          <Route path="quiz-game/:quizId" element={<QuizGame />} />
+          <Route path="quiz/:category" element={<Quiz />} />
+          <Route index element={<MainContent />} />
+          <Route path="*" element={<MainContent />} />
         </Routes>
       </div>
     </div>

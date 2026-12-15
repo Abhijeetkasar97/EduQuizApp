@@ -1,6 +1,6 @@
 {
   "hosting": {
-    "public": "public",
+    "public": "dist",
     "site": "eduquizapp-a73cd-bc9c7",
     "ignore": [
       "firebase.json",

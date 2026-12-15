@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { BarChart as BarChartIcon, LineChart as LineChartIcon, PieChart as PieChartIcon, Brain } from 'lucide-react';
+import { ref, onValue } from 'firebase/database';
+import { database } from '../firebase';
 import {
   BarChart,
   Bar,
@@ -24,27 +26,50 @@ function ProgressReport({ studentId }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Simulated data fetch - replace with your actual data fetching logic
-    const mockData = {
-      quizHistory: [
-        { score: 8, totalQuestions: 10, category: 'Linux', points: 80, date: '2024-03-01' },
-        { score: 9, totalQuestions: 10, category: 'DevOps', points: 90, date: '2024-03-02' },
-        { score: 7, totalQuestions: 10, category: 'Cloud', points: 70, date: '2024-03-03' }
-      ],
-      points: 240
-    };
+    if (!studentId) {
+      setLoading(false);
+      return;
+    }
 
-    setProgressData(mockData);
-    setLoading(false);
-  }, []);
+    const studentRef = ref(database, `students/${studentId}`);
+    const unsubscribe = onValue(
+      studentRef,
+      (snapshot) => {
+        const data = snapshot.val() || {};
+        const rawHistory = data.quizHistory;
+        const normalizedHistory = Array.isArray(rawHistory)
+          ? rawHistory
+          : rawHistory
+          ? Object.values(rawHistory)
+          : [];
+
+        setProgressData({
+          quizHistory: normalizedHistory.filter(
+            (q) => q && typeof q.score === 'number' && q.totalQuestions > 0
+          ),
+          points: data.points || 0,
+        });
+        setLoading(false);
+      },
+      (error) => {
+        console.error('Error loading progress report:', error);
+        setProgressData({ quizHistory: [], points: 0 });
+        setLoading(false);
+      }
+    );
+
+    return () => unsubscribe();
+  }, [studentId]);
 
   const calculateMetrics = (quizHistory = []) => {
     const totalQuizzes = quizHistory.length;
-    const averageScore = quizHistory.reduce((acc, quiz) => 
-      acc + (quiz.score / quiz.totalQuestions) * 100, 0) / totalQuizzes || 0;
+    const averageScore = totalQuizzes
+      ? quizHistory.reduce((acc, quiz) => acc + (quiz.score / quiz.totalQuestions) * 100, 0) / totalQuizzes
+      : 0;
     const categoryScores = quizHistory.reduce((acc, quiz) => {
-      if (!acc[quiz.category]) acc[quiz.category] = [];
-      acc[quiz.category].push((quiz.score / quiz.totalQuestions) * 100);
+      const cat = quiz.category || 'General';
+      if (!acc[cat]) acc[cat] = [];
+      acc[cat].push((quiz.score / quiz.totalQuestions) * 100);
       return acc;
     }, {});
 
@@ -129,7 +154,13 @@ function ProgressReport({ studentId }) {
       </div>
 
       {/* Charts Section */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      {metrics.totalQuizzes === 0 ? (
+        <div className="bg-gray-800/50 backdrop-blur-sm rounded-xl p-8 border border-purple-500/20 text-center">
+          <p className="text-gray-300">Complete your first quiz to unlock performance charts and detailed category analytics.</p>
+        </div>
+      ) : (
+        <>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Category Performance Bar Chart */}
         <div className="bg-gray-800/50 backdrop-blur-sm rounded-xl p-6 border border-purple-500/20">
           <h2 className="text-xl font-bold text-white mb-4">Category Performance</h2>
@@ -253,6 +284,8 @@ function ProgressReport({ studentId }) {
           </table>
         </div>
       </div>
+        </>
+      )}
 
       {/* AI-Generated Progress Report */}
       <div className="bg-gray-800/50 backdrop-blur-sm rounded-xl p-6 border border-purple-500/20">

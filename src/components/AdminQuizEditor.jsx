@@ -23,7 +23,11 @@ function AdminQuizEditor({ quizId, onClose }) {
     const questionsRef = ref(database, `quizQuestions/${quizId}`);
     const snapshot = await get(questionsRef);
     if (snapshot.exists()) {
-      setQuestions(snapshot.val());
+      const val = snapshot.val();
+      const normalized = Array.isArray(val) ? val : Object.values(val);
+      setQuestions(normalized.filter(Boolean));
+    } else {
+      setQuestions([]);
     }
   };
 
@@ -44,7 +48,7 @@ function AdminQuizEditor({ quizId, onClose }) {
   };
 
   const handleAddQuestion = async () => {
-    if (!currentQuestion.question || currentQuestion.options.some(opt => !opt)) {
+    if (!currentQuestion.question.trim() || currentQuestion.options.some(opt => !opt.trim())) {
       alert('Please fill in all fields');
       return;
     }
@@ -145,7 +149,7 @@ function AdminQuizEditor({ quizId, onClose }) {
             value={currentQuestion.timeLimit}
             onChange={(e) => setCurrentQuestion({
               ...currentQuestion,
-              timeLimit: parseInt(e.target.value)
+              timeLimit: parseInt(e.target.value, 10) || 30
             })}
             min="10"
             max="300"
