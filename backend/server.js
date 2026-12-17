@@ -6,6 +6,7 @@ import rateLimit from 'express-rate-limit';
 import { aiConfig } from './config/aiConfig.js';
 import aiRoutes from './routes/aiRoutes.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
+import quizRoutes from "./routes/quizRoutes.js";
 
 const app = express();
 
@@ -23,7 +24,7 @@ app.use(
     allowedHeaders: ['Content-Type', 'Authorization'],
   })
 );
-
+app.use("/api/quizzes", quizRoutes);
 app.use(express.json({ limit: '100kb' }));
 
 const aiLimiter = rateLimit({

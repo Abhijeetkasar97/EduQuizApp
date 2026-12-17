@@ -205,6 +205,10 @@ const SOURCE_LABELS = {
   quizapi: 'QuizAPI',
   gemini: 'AI Generated (Gemini)',
   fallback: 'Built-in Practice Bank',
+  "quizapi+gemini": "QuizAPI + Gemini AI",
+  "quizapi+gemini+fallback": "QuizAPI + Gemini AI + Fallback",
+  "quizapi+fallback": "QuizAPI + Fallback",
+  "gemini+fallback": "Gemini AI + Fallback",
 };
 
 const QUESTION_TIME_LIMIT = 30;
@@ -289,6 +293,7 @@ const Quiz = () => {
           difficulty,
           count: 10,
         });
+        
         const formatted = (result?.questions || [])
           .map(normalizeQuestionItem)
           .filter((q) => q.question && q.options.length >= 2 && q.correctAnswers.length > 0);
@@ -349,8 +354,8 @@ const Quiz = () => {
         const existingHistory = Array.isArray(userData.quizHistory)
           ? [...userData.quizHistory]
           : userData.quizHistory
-          ? Object.values(userData.quizHistory)
-          : [];
+            ? Object.values(userData.quizHistory)
+            : [];
 
         const quizResult = {
           date: new Date().toISOString(),
@@ -366,8 +371,8 @@ const Quiz = () => {
         const categoryAttempts = Array.isArray(completedQuizzes[category])
           ? [...completedQuizzes[category]]
           : completedQuizzes[category]
-          ? Object.values(completedQuizzes[category])
-          : [];
+            ? Object.values(completedQuizzes[category])
+            : [];
         categoryAttempts.push(quizResult);
         completedQuizzes[category] = categoryAttempts;
 
@@ -657,11 +662,10 @@ const Quiz = () => {
                 key={level}
                 type="button"
                 onClick={() => setDifficulty(level)}
-                className={`px-3 py-1 rounded-md text-xs font-medium capitalize transition-colors ${
-                  difficulty === level
+                className={`px-3 py-1 rounded-md text-xs font-medium capitalize transition-colors ${difficulty === level
                     ? 'bg-teal-500 text-white'
                     : 'text-gray-300 hover:text-white'
-                }`}
+                  }`}
               >
                 {level}
               </button>
@@ -704,13 +708,12 @@ const Quiz = () => {
 
           {feedback && (
             <div
-              className={`mb-6 p-4 rounded-lg border ${
-                feedback.type === 'correct'
+              className={`mb-6 p-4 rounded-lg border ${feedback.type === 'correct'
                   ? 'bg-green-500/20 border-green-500/40 text-green-300'
                   : feedback.type === 'incorrect'
-                  ? 'bg-red-500/20 border-red-500/40 text-red-300'
-                  : 'bg-yellow-500/20 border-yellow-500/40 text-yellow-300'
-              }`}
+                    ? 'bg-red-500/20 border-red-500/40 text-red-300'
+                    : 'bg-yellow-500/20 border-yellow-500/40 text-yellow-300'
+                }`}
             >
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>

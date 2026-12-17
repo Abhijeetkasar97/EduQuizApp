@@ -281,127 +281,282 @@ const FALLBACK_BANK = {
   ],
 };
 
+
 function normalizeQuizApiItem(q) {
-  const answersObj = q?.answers || {};
-  const correctObj = q?.correct_answers || {};
+  const answers = Array.isArray(q?.answers)
+    ? q.answers
+    : [];
 
-  const entries = Object.entries(answersObj).filter(
-    ([, val]) => typeof val === 'string' && val.trim() !== ''
+  const options = answers
+    .map((answer) => answer?.text?.trim())
+    .filter(Boolean);
+
+  if (!q?.text?.trim() || options.length < 2) {
+    return null;
+  }
+
+  const correctIndex = answers.findIndex(
+    (answer) => answer?.isCorrect === true
   );
-  const options = entries.map(([, val]) => val.trim());
-  if (options.length < 2) return null;
 
-  let correctOptionText = null;
-  for (const [key, val] of Object.entries(correctObj)) {
-    if (val === 'true' || val === true) {
-      const answerKey = key.replace('_correct', '');
-      if (answersObj[answerKey]) {
-        correctOptionText = answersObj[answerKey].trim();
-        break;
-      }
-    }
+  if (correctIndex === -1) {
+    return null;
   }
-
-  if (!correctOptionText && q?.correct_answer && answersObj[q.correct_answer]) {
-    correctOptionText = answersObj[q.correct_answer].trim();
-  }
-
-  const correctAnswer = options.indexOf(correctOptionText);
-  if (correctAnswer === -1 || !q?.question) return null;
 
   return {
-    question: q.question.trim(),
+    question: q.text.trim(),
     options,
-    correctAnswer,
+    correctAnswer: options.indexOf(
+      answers[correctIndex].text.trim()
+    ),
     explanation:
-      (typeof q.explanation === 'string' && q.explanation.trim()) ||
-      `The correct answer is "${options[correctAnswer]}".`,
+      q.explanation?.trim() ||
+      `The correct answer is "${options[correctIndex]}".`,
+    difficulty: q.difficulty?.toLowerCase() || "easy",
   };
 }
 
-export async function fetchQuizApiQuestions({ category, difficulty = 'easy', count = 10 }) {
+export async function fetchQuizApiQuestions({
+  category,
+  difficulty = "easy",
+  count = 10,
+}) {
   if (!aiConfig.quizApiKey) {
-    throw new AppError('QUIZ_API_KEY is not configured on the backend.', 503, 'QUIZAPI_KEY_MISSING');
+    throw new AppError(
+      "QUIZ_API_KEY is not configured on the backend.",
+      503,
+      "QUIZAPI_KEY_MISSING"
+    );
   }
 
-  const normalizedCat = (category || 'code').trim().toLowerCase();
-  const mappedCategory = QUIZAPI_CATEGORY_MAP[normalizedCat] || category;
-  const mappedDifficulty = DIFFICULTY_MAP[difficulty.toLowerCase()] || 'Easy';
+  const normalizedCategory = (category || "code")
+    .trim()
+    .toLowerCase();
 
-  const url = new URL('https://quizapi.io/api/v1/questions');
-  url.searchParams.set('limit', String(Math.min(Math.max(count, 1), 20)));
-  if (mappedCategory) {
-    url.searchParams.set('category', mappedCategory);
-  }
-  url.searchParams.set('difficulty', mappedDifficulty);
+  const requestedDifficulty = (
+    DIFFICULTY_MAP[difficulty.toLowerCase()] || "Easy"
+  ).toUpperCase();
+
+  const categoryAliases = {
+    code: ["programming"],
+    programming: ["programming"],
+    "programming languages": ["programming"],
+    javascript: ["javascript", "programming"],
+    react: ["react", "javascript", "programming"],
+    nodejs: ["nodejs", "javascript", "programming"],
+    python: ["python", "programming"],
+    linux: ["linux"],
+    devops: ["devops"],
+    cloud: ["cloud"],
+    "cloud computing": ["cloud"],
+    docker: ["docker", "devops"],
+    sql: ["sql", "database"],
+    database: ["database", "sql"],
+    bash: ["bash", "linux"],
+    networking: ["networking"],
+    cybersecurity: ["cybersecurity", "security"],
+    "web development": ["web development", "javascript", "programming"],
+  };
+
+  const searchTerms =
+    categoryAliases[normalizedCategory] || [normalizedCategory];
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), aiConfig.requestTimeoutMs);
 
-  let response;
+  const timer = setTimeout(
+    () => controller.abort(),
+    aiConfig.requestTimeoutMs
+  );
+
   try {
-    response = await fetch(url.toString(), {
-      method: 'GET',
-      headers: {
-        'X-Api-Key': aiConfig.quizApiKey,
-        Accept: 'application/json',
-      },
+    const headers = {
+      Authorization: `Bearer ${aiConfig.quizApiKey}`,
+      Accept: "application/json",
+    };
+
+    // Step 1: Fetch available quizzes.
+    const quizzesUrl = new URL(
+      "https://quizapi.io/api/v1/quizzes"
+    );
+
+    quizzesUrl.searchParams.set("limit", "100");
+    quizzesUrl.searchParams.set("offset", "0");
+
+    const quizResponse = await fetch(quizzesUrl.toString(), {
+      method: "GET",
+      headers,
       signal: controller.signal,
     });
+
+    if (quizResponse.status === 401) {
+      throw new AppError(
+        "QuizAPI authentication failed. Check QUIZ_API_KEY.",
+        401,
+        "QUIZAPI_UNAUTHORIZED"
+      );
+    }
+
+    if (quizResponse.status === 429) {
+      throw new AppError(
+        "QuizAPI quota exceeded.",
+        429,
+        "QUIZAPI_QUOTA_EXCEEDED"
+      );
+    }
+
+    if (!quizResponse.ok) {
+      throw new AppError(
+        `QuizAPI quiz listing failed: ${quizResponse.status}`,
+        quizResponse.status,
+        "QUIZAPI_ERROR"
+      );
+    }
+
+    const quizPayload = await quizResponse.json();
+
+    if (!quizPayload?.success || !Array.isArray(quizPayload.data)) {
+      throw new AppError(
+        "QuizAPI returned an invalid quiz listing.",
+        502,
+        "QUIZAPI_INVALID_FORMAT"
+      );
+    }
+
+    const quizzes = quizPayload.data;
+
+    // Step 2: Match category and difficulty.
+    const matchingQuizzes = quizzes
+      .filter((quiz) => {
+        const searchableText = [
+          quiz.title,
+          quiz.category,
+          quiz.categoryName,
+          quiz.topic,
+          ...(quiz.tags || []),
+        ]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase();
+
+        return searchTerms.some((term) =>
+          searchableText.includes(term.toLowerCase())
+        );
+      })
+      .sort((a, b) => {
+        const aDifficulty =
+          a.difficulty === requestedDifficulty ? 1 : 0;
+
+        const bDifficulty =
+          b.difficulty === requestedDifficulty ? 1 : 0;
+
+        return bDifficulty - aDifficulty;
+      });
+
+    if (matchingQuizzes.length === 0) {
+      throw new AppError(
+        `No QuizAPI quizzes found for category "${category}".`,
+        404,
+        "QUIZAPI_NO_MATCH"
+      );
+    }
+
+    // Step 3: Try matching quizzes until sufficient questions are found.
+    const allQuestions = [];
+    const seenQuestionIds = new Set();
+
+    for (const quiz of matchingQuizzes) {
+      if (allQuestions.length >= count) break;
+
+      const questionsUrl = new URL(
+        "https://quizapi.io/api/v1/questions"
+      );
+
+      questionsUrl.searchParams.set("quiz_id", quiz.id);
+      questionsUrl.searchParams.set("include_answers", "true");
+
+      const questionResponse = await fetch(
+        questionsUrl.toString(),
+        {
+          method: "GET",
+          headers,
+          signal: controller.signal,
+        }
+      );
+
+      if (!questionResponse.ok) {
+        continue;
+      }
+
+      const questionPayload = await questionResponse.json();
+
+      if (
+        !questionPayload?.success ||
+        !Array.isArray(questionPayload.data)
+      ) {
+        continue;
+      }
+
+      const normalizedQuestions = questionPayload.data
+        .filter(
+          (question) =>
+            question.difficulty?.toUpperCase() === requestedDifficulty
+        )
+        .map(normalizeQuizApiItem)
+        .filter(Boolean);
+
+      for (const question of normalizedQuestions) {
+        const original = questionPayload.data.find(
+          (item) => item.text === question.question
+        );
+
+        if (
+          original?.id &&
+          seenQuestionIds.has(original.id)
+        ) {
+          continue;
+        }
+
+        if (original?.id) {
+          seenQuestionIds.add(original.id);
+        }
+
+        allQuestions.push(question);
+
+        if (allQuestions.length >= count) break;
+      }
+    }
+
+    if (allQuestions.length === 0) {
+      throw new AppError(
+        `QuizAPI returned no valid ${requestedDifficulty.toLowerCase()} questions for "${category}".`,
+        404,
+        "QUIZAPI_EMPTY"
+      );
+    }
+
+    if (allQuestions.length < count) {
+      console.warn(
+        `[QuizAPI] Requested ${count} questions but found ${allQuestions.length}.`
+      );
+    }
+
+    return {
+      questions: allQuestions.slice(0, count),
+      source: "quizapi",
+    };
   } catch (err) {
-    throw new AppError(
-      `QuizAPI network error: ${err.message}`,
-      502,
-      'QUIZAPI_NETWORK_ERROR'
-    );
+    if (err.name === "AbortError") {
+      throw new AppError(
+        "QuizAPI request timed out.",
+        504,
+        "QUIZAPI_TIMEOUT"
+      );
+    }
+
+    throw err;
   } finally {
     clearTimeout(timer);
   }
-
-  if (response.status === 401) {
-    throw new AppError(
-      'QuizAPI authentication failed (401 Unauthorized). Check QUIZ_API_KEY in backend/.env.',
-      401,
-      'QUIZAPI_UNAUTHORIZED'
-    );
-  }
-
-  if (response.status === 429) {
-    throw new AppError(
-      'QuizAPI rate limit or subscription quota exceeded (429).',
-      429,
-      'QUIZAPI_QUOTA_EXCEEDED'
-    );
-  }
-
-  if (!response.ok) {
-    const bodyText = await response.text().catch(() => '');
-    throw new AppError(
-      `QuizAPI request failed with status ${response.status}.`,
-      response.status,
-      'QUIZAPI_ERROR',
-      bodyText
-    );
-  }
-
-  const data = await response.json();
-  if (!Array.isArray(data) || data.length === 0) {
-    throw new AppError(
-      `QuizAPI returned no questions for category "${mappedCategory}".`,
-      404,
-      'QUIZAPI_EMPTY'
-    );
-  }
-
-  const normalized = data.map(normalizeQuizApiItem).filter(Boolean);
-  if (normalized.length === 0) {
-    throw new AppError('QuizAPI returned questions in an unsupported format.', 502, 'QUIZAPI_INVALID_FORMAT');
-  }
-
-  return {
-    questions: normalized.slice(0, count),
-    source: 'quizapi',
-  };
 }
 
 export function getFallbackQuestions({ category, count = 10 }) {
