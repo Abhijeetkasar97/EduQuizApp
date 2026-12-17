@@ -4,9 +4,9 @@
 
 EduQuizApp is an interactive, AI-powered educational platform designed to make learning more engaging, personalized, and rewarding.
 
-The platform combines interactive quizzes, gamification, vocabulary learning, student performance tracking, Firebase authentication, and AI-powered educational assistance into one learning experience.
+It combines interactive quizzes, gamification, vocabulary learning, student performance tracking, administrative quiz management, and AI-powered educational assistance into one learning experience.
 
-Built using React.js, Node.js, Express.js, Firebase, and Google Gemini AI, EduQuizApp aims to help learners practice technical and academic concepts, evaluate their knowledge, and continuously improve their skills.
+Built with **React.js, Node.js, Express.js, MongoDB, JWT Authentication, and Google Gemini AI**, EduQuizApp aims to help learners practice technical and academic concepts, evaluate their knowledge, and continuously improve their skills.
 
 **Discovered, Designed & Developed independently by Abhijeet Kasar.**
 
@@ -14,9 +14,8 @@ Built using React.js, Node.js, Express.js, Firebase, and Google Gemini AI, EduQu
 
 ## 🌐 Live Application
 
-**Live Demo:** [EduQuizApp – Educational Quiz App](https://educationquizzapp.netlify.app/)
-
-**GitHub Repository:** [Abhijeetkasar97/EduQuizApp](https://github.com/Abhijeetkasar97/EduQuizApp)
+- **Live Demo:** https://educationquizzapp.netlify.app/
+- **GitHub Repository:** https://github.com/Abhijeetkasar97/EduQuizApp
 
 ---
 
@@ -24,15 +23,15 @@ Built using React.js, Node.js, Express.js, Firebase, and Google Gemini AI, EduQu
 
 The primary objective of EduQuizApp is to transform traditional learning into an interactive and engaging experience.
 
-The application focuses on:
+The platform focuses on:
 
-- Making education more interactive through gamified quizzes.
+- Making education interactive through gamified quizzes.
 - Helping students evaluate their knowledge.
 - Providing immediate feedback and explanations.
-- Supporting personalized learning through AI.
+- Supporting AI-assisted learning.
 - Tracking student progress and performance.
 - Encouraging continuous learning through achievements and rewards.
-- Providing an administration interface for managing quizzes.
+- Providing administrative quiz management.
 - Offering vocabulary-building activities.
 
 ---
@@ -41,13 +40,13 @@ The application focuses on:
 
 ### 1. Interactive Quiz System
 
-EduQuizApp provides an interactive quiz experience with dynamic question loading, timed challenges, scoring, and performance feedback.
+An interactive quiz experience with dynamic question retrieval, timed challenges, scoring, and performance feedback.
 
 **Features:**
 - Multiple quiz categories.
 - Easy, medium, and hard difficulty levels.
-- Dynamic question generation and retrieval.
-- Ten-question quiz sessions in the category-based quiz flow.
+- Dynamic question retrieval and generation.
+- Ten-question sessions in the category-based quiz flow.
 - Thirty-second timer per question in the category-based quiz flow.
 - Automatic score calculation.
 - Correct-answer validation.
@@ -56,68 +55,68 @@ EduQuizApp provides an interactive quiz experience with dynamic question loading
 - Quiz completion and result summaries.
 - Fallback questions when external or AI-generated content is unavailable.
 
-**Quiz workflow:**
+**Workflow:**
 
 1. Student selects a quiz category.
-2. Student chooses the difficulty level.
-3. The frontend requests quiz questions from the backend.
-4. The backend attempts to retrieve suitable questions and uses Gemini AI fallback when needed.
-5. Questions are displayed with a timer.
-6. Student submits answers.
-7. The application calculates the score.
-8. Results and explanations are presented.
-9. Quiz history and points can be recorded through the application.
+2. Student chooses difficulty.
+3. React frontend requests questions from the backend.
+4. Express backend attempts to retrieve suitable questions.
+5. Gemini AI can generate questions when needed and available.
+6. Local question banks provide fallback content.
+7. Student answers questions.
+8. Application calculates the score.
+9. Results and explanations are displayed.
+10. Progress can be recorded through the application.
 
 ### 2. AI-Powered Quiz Generation
 
-EduQuizApp integrates Google Gemini AI through a Node.js backend.
+Google Gemini AI is integrated through the Node.js backend using Google's Gen AI SDK.
 
-The backend uses Google's Gen AI SDK to communicate with Gemini models.
-
-**AI capabilities:**
-- Generate educational quiz questions.
+**Capabilities:**
+- Generate educational multiple-choice questions.
 - Support different difficulty levels.
-- Provide structured question content.
-- Generate educational explanations.
+- Generate structured JSON question responses.
+- Provide educational explanations.
 - Assist with personalized learning.
-- Support AI-powered educational assistance.
+- Support AI-powered educational conversations.
 
 **Configured Gemini models:**
 - `gemini-3-flash-preview`
 - `gemini-flash-lite-latest`
 - `gemini-3.1-flash-lite-preview`
 
-The backend includes model selection and fallback handling to improve reliability when a preferred model is unavailable.
+The backend includes model selection, response validation, timeout handling, and error classification.
 
 ### 3. QuizAPI.io Integration
 
-The application includes QuizAPI.io integration through the backend.
+The backend integrates with QuizAPI.io to retrieve available quiz information and questions.
 
-**Integration capabilities:**
-- Secure API authentication using a backend API key.
-- Retrieval of available quiz information.
-- Quiz category and difficulty metadata.
-- Backend-controlled communication with the external API.
-- AI fallback when suitable external quiz questions are unavailable.
+**Capabilities:**
+- Server-side API authentication.
+- Quiz listing and metadata retrieval.
+- Category-based matching.
+- Difficulty-based question filtering.
+- Question normalization.
+- AI and local fallback handling.
 
-The API key is stored on the backend rather than exposed in frontend code.
+API credentials are maintained on the backend rather than exposed in frontend code.
 
 ### 4. Gamification & Rewards
 
-Gamification helps make learning more enjoyable and encourages students to practice consistently.
+Gamification makes learning more engaging and encourages students to practice consistently.
 
-**Features:**
+**Features include:**
 - Achievement badges.
-- Reward and points system.
-- Progress tracking.
+- Points and rewards.
+- Learning progress.
 - Level-up animations.
 - Achievement notifications.
-- Personalized performance messages.
-- Visual learning feedback.
+- Performance feedback.
+- Visual learning indicators.
 
 ### 5. Student Dashboard
 
-The student dashboard provides access to learning activities and progress information.
+A central interface for accessing learning activities and student information.
 
 **Features:**
 - Student profile.
@@ -130,7 +129,7 @@ The student dashboard provides access to learning activities and progress inform
 
 ### 6. Leaderboards & Performance Tracking
 
-The application includes leaderboard and progress-tracking functionality.
+The platform includes leaderboard and student progress functionality.
 
 **Features:**
 - Student ranking.
@@ -142,121 +141,145 @@ The application includes leaderboard and progress-tracking functionality.
 
 ### 7. Vocabulary Learning Game
 
-EduQuizApp includes a vocabulary-building game designed to improve word knowledge and language skills.
+An interactive vocabulary activity designed to improve word knowledge and language skills.
 
 **Features:**
-- Interactive vocabulary activities.
-- Word discovery.
+- Dynamic word discovery.
 - Vocabulary practice.
-- Learning through game-based interactions.
+- Word meanings and explanations.
+- Duplicate-word prevention through backend storage.
+- MongoDB-backed vocabulary persistence.
+- Local fallback vocabulary when the remote operation is unavailable.
 
-### 8. Authentication System
+### 8. Authentication & Authorization
 
-Firebase is used for application authentication and related application data.
+The application uses a Node.js backend authentication architecture with JWT-based authorization.
 
 **Features:**
 - User authentication.
+- JWT-based protected API requests.
+- Token-based session access.
 - Student account access.
-- Admin login interface.
-- Student profile access.
-- Protected application sections.
+- Administrator access controls.
+- Protected backend routes.
+
+The frontend stores its authentication token using the `eduquiz_token` local storage key.
 
 ### 9. Admin Panel & Quiz Management
 
-The administration interface provides tools for managing quiz content and application activities.
+The administration interface provides functionality for managing quiz content.
 
 **Features:**
-- Admin login.
+- Admin login interface.
 - Admin dashboard.
-- Quiz creation.
-- Quiz editing.
-- Quiz management.
-- Administrative access to application functionality.
+- Quiz creation and editing.
+- Managed quiz question retrieval.
+- Question updates.
+- Quiz result access.
+- Protected administrative API operations.
 
 ### 10. AI-Generated Reports
 
-The application includes an AI report component for educational reporting and performance-related insights.
+AI-assisted reporting functionality provides educational insights based on student progress data.
 
 **Features:**
 - AI-assisted report generation.
+- Student progress retrieval.
 - Educational performance insights.
 - Structured learning feedback.
 
 ---
 
-## 🧠 Quiz Generation Architecture
+## 🧠 AI Quiz Generation Architecture
 
-The category-based quiz system communicates with the backend rather than exposing external API credentials directly in the browser.
+The category-based quiz system communicates with the backend rather than exposing external API credentials in the browser.
 
 ```text
                  React Frontend
                        |
-                       |
-              Quiz Selection
+                       v
+                Quiz Selection
                        |
                        v
                 Express Backend
                        |
                        v
-               POST /api/ai/quiz
+                POST /api/ai/quiz
                        |
-              +--------+--------+
-              |                 |
-              v                 v
-           QuizAPI.io        Gemini AI
-              |                 |
-              |                 |
-       Suitable questions?     Generate
-              |                 |
-              +--------+--------+
+             +---------+---------+
+             |                   |
+             v                   v
+          QuizAPI.io          Gemini AI
+             |                   |
+             v                   v
+       Retrieve suitable    Generate missing
+          questions            questions
+             |                   |
+             +---------+---------+
+                       |
+                       v
+                Local Fallback
+                Question Bank
                        |
                        v
                 Question Response
                        |
                        v
-                 React Quiz UI
+                  React Quiz UI
                        |
                        v
-              Answer Validation
+                Answer Validation
                        |
                        v
-               Score Calculation
+                 Score Calculation
                        |
                        v
-                Quiz Results
+                  Quiz Results
                        |
                        v
-              Student Progress
+                Student Progress
 ```
 
-**Fallback behavior:** When suitable questions are not available from the external quiz provider, the backend can use Gemini AI to generate questions.
+**Provider priority:**
+
+1. QuizAPI.io – retrieve suitable external questions.
+2. Gemini AI – generate missing questions when available.
+3. Local fallback bank – fill remaining questions.
+
+Provider availability depends on API credentials, quotas, category coverage, and external service availability.
 
 ---
 
 ## 🏗️ Application Architecture
 
-EduQuizApp is organized into a React frontend and a Node.js/Express backend, with Firebase and external AI and quiz services supporting the application.
+EduQuizApp follows a frontend-backend architecture.
 
 ```text
-                         EduQuizApp
-                             |
-                +------------+------------+
-                |                         |
-                v                         v
-          React Frontend             Node Backend
-           Vite + React              Express.js
-                |                         |
-       +--------+--------+       +--------+--------+
-       |        |        |       |        |        |
-       v        v        v       v        v        v
-    Firebase  Quiz UI  Reports  AI API  Quiz API  Services
-       |                         |        |
-       v                         v        v
- Authentication             Gemini AI  QuizAPI.io
- Application Data
+                    EduQuizApp
+                        |
+             +----------+----------+
+             |                     |
+             v                     v
+       React Frontend        Node.js Backend
+         Vite + React          Express.js
+             |                     |
+             |              +------+------+
+             |              |      |      |
+             v              v      v      v
+        Axios/API         MongoDB Gemini QuizAPI
+             |             |       AI      |
+             |             |               |
+             +-------------+---------------+
+                           |
+                           v
+                     API Responses
+                           |
+                           v
+                    React Interface
 ```
 
 ### Frontend Responsibilities
+
 - User interface and navigation.
 - Authentication screens.
 - Quiz interactions.
@@ -264,22 +287,25 @@ EduQuizApp is organized into a React frontend and a Node.js/Express backend, wit
 - Admin interface.
 - Vocabulary game.
 - Result and progress visualization.
-- Communication with backend APIs.
+- Backend API communication.
 
 ### Backend Responsibilities
+
 - REST API endpoints.
-- AI-powered question generation.
+- Authentication and JWT authorization.
+- MongoDB database operations.
+- AI-powered content generation.
 - Gemini model communication.
 - External quiz provider communication.
 - Quiz response processing.
-- API configuration and error handling.
+- API validation and error handling.
 - Rate limiting and server-side security.
 
-### Firebase Responsibilities
-- Authentication.
-- Application data services.
-- Firebase Hosting deployment.
-- Supporting Firebase project integrations.
+### Database Responsibilities
+
+MongoDB is used for persistent application data, including supported user, quiz, and vocabulary workflows.
+
+Mongoose provides schema-based data modeling and database interaction.
 
 ---
 
@@ -289,47 +315,59 @@ EduQuizApp is organized into a React frontend and a Node.js/Express backend, wit
 |---|---|
 | Frontend Framework | React.js 18 |
 | Build Tool | Vite 7 |
-| Programming Language | JavaScript |
+| Language | JavaScript |
 | Styling | Tailwind CSS |
-| Routing | React Router |
+| Routing | React Router DOM |
 | HTTP Client | Axios |
 | Animations | Framer Motion |
 | Data Visualization | Recharts |
 | Backend Runtime | Node.js |
 | Backend Framework | Express.js |
+| Database | MongoDB |
+| ODM | Mongoose |
+| Authentication | JSON Web Tokens (JWT) |
+| Password Security | bcrypt |
 | AI SDK | Google Gen AI SDK |
 | AI Models | Google Gemini |
-| Authentication | Firebase Authentication |
-| Application Services | Firebase |
 | Quiz Provider | QuizAPI.io |
-| API Security | dotenv, CORS, express-rate-limit |
-| Deployment | Firebase Hosting |
-| CI/CD | GitHub Actions |
+| Configuration | dotenv |
+| API Security | CORS, express-rate-limit |
 | Version Control | Git and GitHub |
+| Frontend Deployment | Netlify |
 
 ---
 
 ## 📁 Project Structure
 
-The project uses a separate frontend and backend architecture.
+The application uses separate frontend and backend directories.
 
 ```text
 EduQuizApp/
 │
-├── .github/
-│   └── workflows/
-│       ├── firebase-hosting-merge.yml
-│       └── firebase-hosting-pull-request.yml
-│
 ├── backend/
 │   │
+│   ├── config/
+│   │   ├── db.js
+│   │   └── aiConfig.js
+│   │
 │   ├── controllers/
+│   │   ├── aiController.js
+│   │   └── vocabularyController.js
+│   │
+│   ├── middleware/
+│   │   ├── authMiddleware.js
+│   │   └── errorHandler.js
+│   │
+│   ├── models/
+│   │   └── VocabularyWord.js
 │   │
 │   ├── routes/
 │   │   ├── aiRoutes.js
-│   │   └── quizRoutes.js
+│   │   └── vocabularyRoutes.js
 │   │
 │   ├── services/
+│   │   ├── geminiService.js
+│   │   └── quizApiService.js
 │   │
 │   ├── tests/
 │   │
@@ -337,17 +375,9 @@ EduQuizApp/
 │   ├── package.json
 │   └── .env
 │
-├── dataconnect/
-│
-├── functions/
-│
 ├── public/
 │
 ├── src/
-│   │
-│   ├── aicomponents/
-│   │   └── geminie/
-│   │       └── generateContent.js
 │   │
 │   ├── components/
 │   │   ├── AdminLogin.jsx
@@ -358,7 +388,6 @@ EduQuizApp/
 │   │   ├── FetchWord.js
 │   │   ├── LandingPage.jsx
 │   │   ├── Navbar.jsx
-│   │   ├── Particle.jsx
 │   │   ├── Profile.jsx
 │   │   ├── ProgressReport.jsx
 │   │   ├── Quiz.jsx
@@ -368,55 +397,62 @@ EduQuizApp/
 │   │   └── VocabluryGame.jsx
 │   │
 │   ├── services/
+│   │   └── generateContent.js
 │   │
-│   ├── firebase.js
 │   ├── App.jsx
 │   ├── index.css
 │   └── main.jsx
 │
-├── firebase.json
+├── .gitignore
+├── index.html
 ├── package.json
 ├── package-lock.json
-├── index.html
 └── README.md
 ```
 
-*Note: This is a representative structure based on the current project organization. Some directories contain additional files and subdirectories.*
+*Note: This is a representative structure. Additional files, routes, models, and components may exist in the repository.*
 
 ---
 
-## 🔀 Application Routes
-
-The frontend includes the following application routes:
-
-| Route | Purpose |
-|---|---|
-| `/` | Landing page |
-| `/auth` | User authentication |
-| `/admin-login` | Administrator login |
-| `/admin-panel` | Administration dashboard |
-| `/student-dashboard/*` | Student dashboard and learning sections |
-| `/quiz/:category` | Category-based quiz |
-| `/quiz-game/:quizId` | Firebase-administered quiz |
-
----
-
-## 🔌 Backend API
-
-The Node.js backend provides endpoints for AI and quiz functionality.
+## 🔌 Backend API Documentation
 
 ### AI Routes
 
+Base path: `/api/ai`
+
 | Endpoint | Method | Purpose |
 |---|---|---|
-| `/api/ai/health` | GET | Check backend AI and provider configuration |
-| `/api/ai/generate` | POST | Generate AI-powered educational content |
-| `/api/ai/chat` | POST | AI educational conversation |
-| `/api/ai/quiz` | POST | Generate or retrieve quiz questions |
+| `/health` | GET | Check backend AI provider configuration |
+| `/generate` | POST | Generate AI educational content |
+| `/chat` | POST | AI educational conversation |
+| `/quiz` | POST | Retrieve or generate quiz questions |
 
-### Quiz Generation Request
+### Vocabulary Routes
 
-Example request:
+Base path: `/api/vocabulary`
+
+| Endpoint | Method | Authentication | Purpose |
+|---|---|---|---|
+| `/words` | GET | JWT | Retrieve existing vocabulary words |
+| `/words` | POST | JWT | Save a vocabulary word |
+
+### Student Progress
+
+| Endpoint | Method | Purpose |
+|---|---|---|
+| `/api/users/me/progress` | GET | Retrieve authenticated student progress and quiz history |
+
+### Managed Quiz Routes
+
+| Endpoint | Method | Purpose |
+|---|---|---|
+| `/api/managed-quizzes/:id/questions` | GET | Retrieve managed quiz questions |
+| `/api/managed-quizzes/:id/questions` | PUT | Update managed quiz questions |
+| `/api/managed-quizzes/:id/results` | GET | Retrieve quiz results |
+
+Protected routes require a valid JWT access token.
+
+### Example Quiz Request
 
 ```json
 {
@@ -427,47 +463,39 @@ Example request:
 }
 ```
 
-Example response structure:
+### Example Quiz Response
 
 ```json
 {
   "success": true,
-  "source": "gemini",
-  "model": "gemini-3-flash-preview",
+  "source": "quizapi+gemini",
+  "sourceBreakdown": {
+    "quizapi": 3,
+    "gemini": 2,
+    "fallback": 0
+  },
+  "category": "Linux",
+  "difficulty": "easy",
+  "requestedCount": 5,
+  "returnedCount": 5,
   "questions": []
 }
 ```
 
-The actual response includes the generated question data. The source and model fields help identify which provider supplied the questions.
-
-*The example illustrates the response structure; actual question content and metadata depend on the API result.*
-
-### Health Check
-
-```http
-GET /api/ai/health
-```
-
-The health endpoint reports backend availability and whether Gemini and QuizAPI configuration is present.
-
-### Backend Quiz Routes
-
-The backend also includes a dedicated quiz routes module for quiz-related API functionality.
+*Example response structure only. Actual provider breakdown and question content depend on availability.*
 
 ---
 
 ## ⚙️ Installation & Local Setup
 
-Follow these steps to run EduQuizApp locally.
-
 ### Prerequisites
 
-Install the following:
+Install:
 
-- Node.js 22 recommended for the current deployment environment.
+- Node.js (Node.js 22 recommended).
 - npm.
 - Git.
-- Firebase project configuration.
+- MongoDB database (local or MongoDB Atlas).
 - Google Gemini API key.
 - QuizAPI.io API key.
 
@@ -476,8 +504,6 @@ Install the following:
 ```bash
 git clone https://github.com/Abhijeetkasar97/EduQuizApp.git
 ```
-
-Navigate into the project:
 
 ```bash
 cd EduQuizApp
@@ -493,9 +519,9 @@ npm install
 
 Create a `.env` file in the project root.
 
-Add the Firebase and frontend configuration variables required by `src/firebase.js` and the application services.
-
-Use the exact variable names expected by the current source code.
+```env
+VITE_API_URL=http://localhost:5000
+```
 
 ### Step 4: Configure backend environment
 
@@ -505,24 +531,23 @@ Navigate to the backend directory:
 cd backend
 ```
 
-Install backend dependencies:
+Install dependencies:
 
 ```bash
 npm install
 ```
 
-Create a backend `.env` file.
-
-Example:
+Create `backend/.env`:
 
 ```env
 PORT=5000
+MONGODB_URI=your_mongodb_connection_string
+JWT_SECRET=your_secure_jwt_secret
+GEMINI_API_KEY=your_gemini_api_key
 QUIZ_API_KEY=your_quizapi_key
 ```
 
-Also configure the Gemini API credential using the environment variable expected by the backend source code.
-
-**Security:** Never expose backend API keys in frontend environment variables or commit `.env` files to GitHub.
+Use the exact environment variable names required by the backend configuration. Never commit actual credentials.
 
 ### Step 5: Start the backend
 
@@ -532,7 +557,7 @@ From the backend directory:
 npm run dev
 ```
 
-The backend runs on:
+Backend address:
 
 ```text
 http://localhost:5000
@@ -552,13 +577,13 @@ Start Vite:
 npm run dev
 ```
 
-Open the URL displayed in the terminal, normally:
+Open the local frontend URL displayed in the terminal, normally:
 
 ```text
 http://localhost:5173
 ```
 
-**Important:** Keep the frontend and backend running in separate terminals during local development.
+Keep both frontend and backend running during local development.
 
 ---
 
@@ -566,7 +591,7 @@ http://localhost:5173
 
 ### Frontend
 
-Run these commands from the root directory.
+Run commands from the project root.
 
 | Command | Description |
 |---|---|
@@ -578,127 +603,129 @@ Run these commands from the root directory.
 
 ### Backend
 
-Run these commands from the `backend` directory.
+Run commands from the `backend` directory.
 
 | Command | Description |
 |---|---|
 | `npm install` | Install backend dependencies |
-| `npm run dev` | Start development server with Node watch mode |
+| `npm run dev` | Start development server |
 | `npm start` | Start production server |
-| `npm test` | Run Node.js tests |
+| `npm test` | Run backend tests |
 
 ---
 
-## 🏗️ Production Build & Deployment
+## 🚀 Production Build & Deployment
 
-EduQuizApp uses Vite to create an optimized frontend production build.
-
-### Build locally
+### Build frontend
 
 ```bash
 npm run build
 ```
 
-The generated production files are placed in:
+Vite generates optimized production files inside:
 
 ```text
 dist/
 ```
 
-Preview the production build:
+### Preview production build
 
 ```bash
 npm run preview
 ```
 
-### Firebase Hosting Deployment
+### Deployment considerations
 
-The project uses GitHub Actions to automate the production deployment process.
+The frontend live demo is hosted on Netlify.
 
-**Workflow configuration:**
+For a complete production deployment:
 
-```text
-.github/workflows/
-│
-├── firebase-hosting-merge.yml
-└── firebase-hosting-pull-request.yml
-```
+1. Deploy the React frontend.
+2. Deploy the Express backend to a Node.js-compatible hosting provider.
+3. Configure the production MongoDB connection.
+4. Add backend environment variables through the hosting provider's secure environment settings.
+5. Configure frontend `VITE_API_URL` to point to the deployed backend.
+6. Configure CORS to allow the frontend domain.
+7. Verify authentication, database access, and external API connectivity.
 
-### Automated deployment process
-
-1. Developer pushes changes to the `master` branch.
-2. GitHub Actions checks out the repository.
-3. Node.js 22 is configured.
-4. npm dependencies are installed using `npm ci --include=dev`.
-5. Vite executes the production build.
-6. Firebase Hosting deployment action deploys the production application.
-
-### Latest verified build
-
-The latest GitHub Actions execution confirmed:
-
-| Build Step | Result |
-|---|---|
-| Repository checkout | Successful |
-| Node.js 22 setup | Successful |
-| npm dependency installation | Successful |
-| Vite production build | Successful |
-| Firebase Hosting deployment | Successful |
-
-The production build successfully transformed 2,672 modules.
-
-**Deployment:** Firebase Hosting deployment successfully completed.
+The frontend and backend must both be deployed and configured correctly for all integrated features to work in production.
 
 ---
 
 ## 🔐 Security & Configuration
 
-The application uses environment variables and backend-side API integrations to protect sensitive credentials.
-
 Security considerations:
 
-- Keep Gemini API keys on the backend.
-- Keep QuizAPI.io credentials on the backend.
+- Store Gemini API credentials on the backend.
+- Store QuizAPI.io credentials on the backend.
 - Never commit `.env` files.
-- Protect Firebase service-account credentials.
-- Use environment-specific configuration.
-- Validate API inputs.
+- Use JWT authentication for protected routes.
+- Store password hashes rather than plain-text passwords.
+- Validate incoming API requests.
 - Configure CORS appropriately.
 - Apply API rate limiting.
 - Avoid exposing private credentials in client-side JavaScript.
+- Use secure environment variables in production.
+- Protect administrative endpoints with authorization checks.
 
 ---
 
 ## 🧪 Testing & Build Verification
 
-The project includes frontend build and lint commands and a backend Node.js test command.
+The project includes frontend build and backend integration workflows.
 
-The production build has been verified using:
+### Frontend build
 
 ```bash
-npm ci --include=dev
 npm run build
 ```
 
-The build completed successfully in GitHub Actions.
+### Backend tests
 
-The backend health endpoint and AI quiz endpoint have also been tested during integration.
+```bash
+npm test
+```
+
+### AI health check
+
+```http
+GET http://localhost:5000/api/ai/health
+```
+
+### AI quiz endpoint
+
+```http
+POST http://localhost:5000/api/ai/quiz
+```
+
+The following have been verified during development:
+
+- Frontend production build completed successfully.
+- MongoDB backend connection established.
+- AI health endpoint responded successfully.
+- Gemini educational content generation tested.
+- Gemini chat functionality tested.
+- AI quiz endpoint tested with provider fallback behavior.
+- Several frontend components migrated to backend API communication.
+
+External provider availability, full application workflows, and production deployment should be verified independently.
 
 ---
 
 ## 🚀 Future Enhancements
 
-Potential improvements for the platform include:
+Potential improvements:
 
-- More AI-personalized learning paths.
-- Adaptive quiz difficulty based on student performance.
-- Expanded subject and question libraries.
+- Personalized AI learning paths.
+- Adaptive quiz difficulty.
+- Expanded academic question banks.
 - Advanced student analytics.
 - Additional vocabulary challenges.
-- More achievement levels and reward mechanisms.
-- Improved accessibility.
-- Enhanced mobile learning experience.
-- More comprehensive automated testing.
+- More achievement levels and rewards.
+- Enhanced accessibility.
+- Improved mobile learning experience.
+- Comprehensive automated testing.
+- AI-powered personalized study recommendations.
 
 ---
 
@@ -706,23 +733,31 @@ Potential improvements for the platform include:
 
 **Abhijeet Kasar**
 
-Full Stack Developer | React.js | Node.js | AI Integration
+Full Stack Developer | React.js | Node.js | MongoDB | AI Integration
 
-**Independently responsible for the discovery, concept, architecture, development, integration, and deployment of EduQuizApp.**
+**Independently responsible for the discovery, concept, architecture, development, integration, and ongoing improvement of EduQuizApp.**
 
-### Areas of Development
+### Development Contributions
 
 - Project discovery and conceptualization.
 - Application architecture.
 - React.js frontend development.
 - Node.js and Express.js backend development.
-- Firebase authentication and integration.
+- MongoDB database integration.
+- JWT authentication and authorization.
 - Google Gemini AI integration.
-- External API integration.
-- Interactive quiz functionality.
+- QuizAPI.io integration.
+- Interactive quiz development.
 - Vocabulary game development.
-- Application deployment and CI/CD.
-- Testing, debugging, and maintenance.
+- API development and integration.
+- Application testing and debugging.
+- Deployment and maintenance.
+
+### Connect
+
+- **GitHub:** https://github.com/Abhijeetkasar97
+- **Portfolio:** https://abhijeetkasarportfolio.netlify.app
+- **LinkedIn:** https://www.linkedin.com/in/abhijeet-kasar-048938171/
 
 ---
 
@@ -736,7 +771,9 @@ This project is licensed under the MIT License. Refer to the `LICENSE` file for 
 
 EduQuizApp represents an effort to combine education, interactive technology, gamification, and artificial intelligence into a unified learning platform.
 
-The goal is simple: make learning more engaging, accessible, and effective.
+The goal is simple:
+
+**Make learning more engaging, accessible, and effective.**
 
 **EduQuizApp – Learn Smarter. Play Better. Achieve More.**
 
