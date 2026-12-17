@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import { Brain, RefreshCw, CheckCircle2, XCircle } from 'lucide-react';
+import { fetchUniqueWord } from './FetchWord';
 
 // Predefined word list
 const wordList = [
@@ -44,16 +45,35 @@ function VocabularyGame() {
     return availableWords[Math.floor(Math.random() * availableWords.length)];
   };
 
-  const loadNewWord = () => {
+  const loadNewWord = async () => {
     setIsLoading(true);
     setShowMeaning(false);
     setUserGuess('');
     setFeedback(null);
-    
-    const newWord = getRandomWord();
-    setCurrentWord(newWord);
-    setUsedWords(prev => new Set([...prev, newWord.word]));
-    setIsLoading(false);
+
+    try {
+      let newWord = await fetchUniqueWord();
+
+      if (
+        !newWord ||
+        !newWord.word ||
+        !newWord.meaning ||
+        newWord.word === "Error"
+      ) {
+        newWord = getRandomWord();
+      }
+
+      setCurrentWord(newWord);
+      setUsedWords(prev => new Set([...prev, newWord.word]));
+    } catch (error) {
+      console.error("Vocabulary loading failed:", error);
+
+      const fallbackWord = getRandomWord();
+      setCurrentWord(fallbackWord);
+      setUsedWords(prev => new Set([...prev, fallbackWord.word]));
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   useEffect(() => {

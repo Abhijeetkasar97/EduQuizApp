@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { ref, update, get } from 'firebase/database';
-import { database, auth } from '../firebase';
+import { savePracticeQuizAttempt } from '../services/practiceQuizService';
 import { CircularProgressbar, buildStyles } from 'react-circular-progressbar';
 import 'react-circular-progressbar/dist/styles.css';
 import Confetti from 'react-confetti';
@@ -293,7 +292,7 @@ const Quiz = () => {
           difficulty,
           count: 10,
         });
-        
+
         const formatted = (result?.questions || [])
           .map(normalizeQuestionItem)
           .filter((q) => q.question && q.options.length >= 2 && q.correctAnswers.length > 0);
@@ -331,68 +330,43 @@ const Quiz = () => {
     return () => clearAdvanceTimer();
   }, [fetchQuestions]);
 
+
+
   const handleQuizEnd = useCallback(async () => {
     if (quizEndedRef.current) return;
+
     quizEndedRef.current = true;
     clearAdvanceTimer();
 
     const finalScore = scoreRef.current;
     const totalQuestions = questions.length;
+
     setShowResult(true);
     setShowConfetti(finalScore > 0);
 
-    if (auth.currentUser && totalQuestions > 0) {
-      try {
-        const userRef = ref(database, `students/${auth.currentUser.uid}`);
-        const snapshot = await get(userRef);
-        const userData = snapshot.val() || {};
+    if (totalQuestions === 0) return;
 
-        const points = finalScore * 10;
-        const updatedQuizzes = (userData.quizzesCompleted || 0) + 1;
-        const updatedPoints = (userData.points || 0) + points;
+    try {
+      const result = await savePracticeQuizAttempt({
+        quizTitle: quizTitle || category || 'Practice Quiz',
+        category: category || 'General',
+        difficulty,
+        score: finalScore,
+        totalQuestions,
+        timeTaken: 0,
+      });
 
-        const existingHistory = Array.isArray(userData.quizHistory)
-          ? [...userData.quizHistory]
-          : userData.quizHistory
-            ? Object.values(userData.quizHistory)
-            : [];
+      console.log('Practice quiz saved to MongoDB:', result);
+    } catch (saveErr) {
+      console.error('Error saving practice quiz result:', saveErr);
 
-        const quizResult = {
-          date: new Date().toISOString(),
-          score: finalScore,
-          totalQuestions,
-          points,
-          category: quizTitle,
-          difficulty,
-        };
-        existingHistory.push(quizResult);
-
-        const completedQuizzes = { ...(userData.completedQuizzes || {}) };
-        const categoryAttempts = Array.isArray(completedQuizzes[category])
-          ? [...completedQuizzes[category]]
-          : completedQuizzes[category]
-            ? Object.values(completedQuizzes[category])
-            : [];
-        categoryAttempts.push(quizResult);
-        completedQuizzes[category] = categoryAttempts;
-
-        await update(userRef, {
-          name:
-            userData.name ||
-            auth.currentUser.displayName ||
-            auth.currentUser.email?.split('@')[0] ||
-            'Student',
-          email: userData.email || auth.currentUser.email || '',
-          points: updatedPoints,
-          quizzesCompleted: updatedQuizzes,
-          quizHistory: existingHistory,
-          completedQuizzes,
-        });
-      } catch (saveErr) {
-        console.error('Error saving quiz results:', saveErr);
-      }
+      setSourceWarning(
+        `Quiz completed, but your result could not be saved: ${saveErr.message}`
+      );
     }
   }, [questions.length, quizTitle, category, difficulty]);
+
+
 
   const goToNextStep = useCallback(
     (currentIdx) => {
@@ -663,8 +637,8 @@ const Quiz = () => {
                 type="button"
                 onClick={() => setDifficulty(level)}
                 className={`px-3 py-1 rounded-md text-xs font-medium capitalize transition-colors ${difficulty === level
-                    ? 'bg-teal-500 text-white'
-                    : 'text-gray-300 hover:text-white'
+                  ? 'bg-teal-500 text-white'
+                  : 'text-gray-300 hover:text-white'
                   }`}
               >
                 {level}
@@ -709,10 +683,10 @@ const Quiz = () => {
           {feedback && (
             <div
               className={`mb-6 p-4 rounded-lg border ${feedback.type === 'correct'
-                  ? 'bg-green-500/20 border-green-500/40 text-green-300'
-                  : feedback.type === 'incorrect'
-                    ? 'bg-red-500/20 border-red-500/40 text-red-300'
-                    : 'bg-yellow-500/20 border-yellow-500/40 text-yellow-300'
+                ? 'bg-green-500/20 border-green-500/40 text-green-300'
+                : feedback.type === 'incorrect'
+                  ? 'bg-red-500/20 border-red-500/40 text-red-300'
+                  : 'bg-yellow-500/20 border-yellow-500/40 text-yellow-300'
                 }`}
             >
               <div className="flex flex-wrap items-center justify-between gap-3">

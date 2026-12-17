@@ -10,12 +10,10 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@dataconnect/generated": "file:src/dataconnect-generated",
     "@tsparticles/all": "^3.8.1",
     "@tsparticles/react": "^3.0.0",
     "@tsparticles/slim": "^3.3.0",
     "axios": "^1.7.9",
-    "firebase": "^10.14.1",
     "framer-motion": "^12.4.1",
     "lucide-react": "^0.344.0",
     "react": "^18.3.1",

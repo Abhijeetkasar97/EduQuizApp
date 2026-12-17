@@ -1,12 +1,11 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { createUserWithEmailAndPassword, signInWithEmailAndPassword } from 'firebase/auth';
-import { ref, set } from 'firebase/database';
-import { auth, database } from '../firebase';
+import { useAuth } from '../context/AuthContext';
 import { UserCircle, Mail, Lock, User, ShieldCheck } from 'lucide-react';
 
 function AuthForm() {
   const navigate = useNavigate();
+  const { login, register } = useAuth();
   const [isSignUp, setIsSignUp] = useState(false);
   const [formData, setFormData] = useState({
     name: '',
@@ -21,30 +20,22 @@ function AuthForm() {
 
     try {
       if (isSignUp) {
-        // Sign up
-        const userCredential = await createUserWithEmailAndPassword(
-          auth,
-          formData.email,
-          formData.password
-        );
-        
-        // Store additional user data in Realtime Database
-        await set(ref(database, `students/${userCredential.user.uid}`), {
-          name: formData.name,
-          email: formData.email,
-          createdAt: new Date().toISOString(),
-          points: 0,
-          quizzesCompleted: 0
+        await register({
+          name: formData.name.trim(),
+          email: formData.email.trim(),
+          password: formData.password,
         });
-
-        navigate('/student-dashboard');
       } else {
-        // Sign in
-        await signInWithEmailAndPassword(auth, formData.email, formData.password);
-        navigate('/student-dashboard');
+        await login({
+          email: formData.email.trim(),
+          password: formData.password,
+        });
       }
+
+      navigate('/student-dashboard');
     } catch (error) {
-      setError(error.message);
+      console.error('Authentication error:', error);
+      setError(error.message || 'Authentication failed. Please try again.');
     }
   };
 
@@ -68,20 +59,20 @@ function AuthForm() {
             <UserCircle className="w-16 h-16 text-teal-400" />
           </div>
         </div>
-        
+
         <h2 className="text-3xl font-bold text-center mb-2 text-white">
           {isSignUp ? 'Create Account' : 'Welcome Back'}
         </h2>
         <p className="text-center text-gray-300 mb-8">
           {isSignUp ? 'Sign up to start learning' : 'Sign in to continue learning'}
         </p>
-        
+
         {error && (
           <div className="mb-6 p-4 rounded-lg bg-red-500/20 border border-red-500/50 text-red-100">
             {error}
           </div>
         )}
-        
+
         <form onSubmit={handleSubmit} className="space-y-6">
           {isSignUp && (
             <div>
@@ -159,7 +150,7 @@ function AuthForm() {
             </p>
           </div>
         </form>
-      </div>  
+      </div>
     </div>
   );
 }

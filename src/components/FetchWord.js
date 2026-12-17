@@ -1,9 +1,20 @@
-import axios from "axios";
-import { generateContent, parseJsonFromAI } from "../services/generateContent";
+﻿import { generateContent, parseJsonFromAI } from "../services/generateContent";
 
-const FIREBASE_DB_URL = import.meta.env.VITE_DATABASE_URL;
+const API_URL = (
+  import.meta.env.VITE_API_URL || "http://localhost:5000"
+).replace(/\/$/, "");
+
 const MAX_RETRIES = 3;
 const INITIAL_BACKOFF = 1000;
+
+function getAuthHeaders() {
+  const token = localStorage.getItem("eduquiz_token");
+
+  return {
+    "Content-Type": "application/json",
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+}
 
 export async function fetchUniqueWord() {
   let retries = 0;
@@ -12,6 +23,7 @@ export async function fetchUniqueWord() {
   while (retries < MAX_RETRIES) {
     try {
       const existingWords = await fetchExistingWord();
+
       const prompt = `
         Return ONLY valid JSON without markdown fences.
         Generate a random English word commonly used in daily life or helpful for vocabulary enhancement.
@@ -22,16 +34,24 @@ export async function fetchUniqueWord() {
       const rawText = await generateContent(prompt);
       const newWordData = parseJsonFromAI(rawText);
 
-      if (newWordData && newWordData.word && newWordData.meaning) {
-        if (FIREBASE_DB_URL) {
-          await axios.post(`${FIREBASE_DB_URL}/vocabularyWords.json`, newWordData);
+      if (newWordData?.word && newWordData?.meaning) {
+        const response = await fetch(`${API_URL}/api/vocabulary/words`, {
+          method: "POST",
+          headers: getAuthHeaders(),
+          body: JSON.stringify(newWordData),
+        });
+
+        if (!response.ok) {
+          throw new Error(`Failed to save vocabulary word (${response.status})`);
         }
+
         return newWordData;
       }
 
       return { word: "Error", meaning: "Invalid word data from API" };
     } catch (error) {
       console.error("Error generating word:", error);
+
       if (error?.status === 429) {
         retries++;
         await new Promise((resolve) => setTimeout(resolve, backoff));
@@ -42,16 +62,27 @@ export async function fetchUniqueWord() {
     }
   }
 
-  return { word: "Error", meaning: "Could not fetch word after multiple retries" };
+  return {
+    word: "Error",
+    meaning: "Could not fetch word after multiple retries",
+  };
 }
 
 async function fetchExistingWord() {
-  if (!FIREBASE_DB_URL) return [];
   try {
-    const response = await axios.get(`${FIREBASE_DB_URL}/vocabularyWords.json`);
-    return response.data ? Object.values(response.data).map((w) => w.word) : [];
+    const response = await fetch(`${API_URL}/api/vocabulary/words`, {
+      headers: getAuthHeaders(),
+    });
+
+    if (!response.ok) {
+      throw new Error(`Failed to fetch vocabulary words (${response.status})`);
+    }
+
+    const data = await response.json();
+    return Array.isArray(data.words) ? data.words : [];
   } catch (error) {
-    console.error("Error fetching words from Firebase:", error);
+    console.error("Error fetching existing vocabulary words:", error);
     return [];
   }
 }
+

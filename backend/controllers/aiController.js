@@ -107,26 +107,18 @@ function isValidQuizQuestion(question) {
   );
 }
 
+
 export async function handleQuiz(req, res, next) {
   try {
     const {
       category = "Code",
       difficulty = "easy",
       count = 10,
-      preferAI = false,
     } = req.body || {};
 
     if (typeof category !== "string" || !category.trim()) {
       throw new AppError(
         'Field "category" must be a non-empty string.',
-        400,
-        "VALIDATION_ERROR"
-      );
-    }
-
-    if (typeof preferAI !== "boolean") {
-      throw new AppError(
-        'Field "preferAI" must be a boolean.',
         400,
         "VALIDATION_ERROR"
       );
@@ -154,14 +146,16 @@ export async function handleQuiz(req, res, next) {
 
     const questions = [];
     const seenQuestions = new Set();
+
     const sourceBreakdown = {
       quizapi: 0,
       gemini: 0,
       fallback: 0,
     };
-    const warnings = [];
 
-    // Add valid, unique questions without exceeding the requested count.
+    const warnings = [];
+    let model = null;
+
     const addQuestions = (items, source) => {
       if (!Array.isArray(items)) return;
 
@@ -179,8 +173,8 @@ export async function handleQuiz(req, res, next) {
       }
     };
 
-    // 1. Fetch QuizAPI questions unless AI is explicitly preferred.
-    if (!preferAI && aiConfig.quizApiKey) {
+    // PRIORITY 1: QuizAPI
+    if (aiConfig.quizApiKey) {
       try {
         const quizApiResult = await fetchQuizApiQuestions({
           category: normalizedCategory,
@@ -191,26 +185,17 @@ export async function handleQuiz(req, res, next) {
         addQuestions(quizApiResult.questions, "quizapi");
 
         console.log(
-          `[QuizAPI] Added ${sourceBreakdown.quizapi}/${safeCount} questions.`
+          `[QuizAPI] ${sourceBreakdown.quizapi}/${safeCount} questions added.`
         );
-
-        if (questions.length < safeCount) {
-          warnings.push(
-            `QuizAPI provided ${sourceBreakdown.quizapi} valid questions. Generating the remaining ${safeCount - questions.length}.`
-          );
-        }
-      } catch (quizApiErr) {
-        console.error("[QuizAPI Integration Error]", {
-          message: quizApiErr.message,
-          code: quizApiErr.code,
-          status: quizApiErr.statusCode,
-        });
-
-        warnings.push(`QuizAPI: ${quizApiErr.message}`);
+      } catch (error) {
+        console.error("[QuizAPI Error]", error.message);
+        warnings.push(`QuizAPI: ${error.message}`);
       }
+    } else {
+      warnings.push("QuizAPI API key is not configured.");
     }
-  let model;
-    // 2. Ask Gemini only for the questions still missing.
+
+    // PRIORITY 2: Gemini fills only the missing questions
     if (questions.length < safeCount && aiConfig.geminiApiKey) {
       const missingCount = safeCount - questions.length;
 
@@ -220,60 +205,55 @@ export async function handleQuiz(req, res, next) {
           difficulty: normalizedDifficulty,
           count: missingCount,
         });
+
         model = aiResult.model;
+
         addQuestions(aiResult.questions, "gemini");
 
         console.log(
-          `[Gemini] Added ${sourceBreakdown.gemini}/${missingCount} requested questions.`
+          `[Gemini] ${sourceBreakdown.gemini}/${missingCount} questions added.`
         );
-
-        if (questions.length < safeCount) {
-          warnings.push(
-            `Gemini generated ${sourceBreakdown.gemini} questions. Filling the remaining ${safeCount - questions.length} from the fallback bank.`
-          );
-        }
-      } catch (aiErr) {
-        console.error("[Gemini Quiz Error]", aiErr.message);
-        warnings.push(`Gemini AI: ${aiErr.message}`);
+      } catch (error) {
+        console.error("[Gemini Error]", error.message);
+        warnings.push(`Gemini: ${error.message}`);
       }
-    } else if (
-      questions.length < safeCount &&
-      !aiConfig.geminiApiKey
-    ) {
-      warnings.push("Gemini AI: GEMINI_API_KEY is not configured.");
+    } else if (questions.length < safeCount) {
+      warnings.push("Gemini API key is not configured.");
     }
 
-    // 3. Use the local bank only if questions are still missing.
+    // PRIORITY 3: Local fallback fills anything still missing
     if (questions.length < safeCount) {
       const missingCount = safeCount - questions.length;
 
-      const fallbackResult = getFallbackQuestions({
-        category: normalizedCategory,
-        count: missingCount,
-      });
+      try {
+        const fallbackResult = getFallbackQuestions({
+          category: normalizedCategory,
+          count: missingCount,
+        });
 
-      addQuestions(fallbackResult.questions, "fallback");
+        addQuestions(fallbackResult.questions, "fallback");
+      } catch (error) {
+        console.error("[Fallback Error]", error.message);
+        warnings.push(`Fallback: ${error.message}`);
+      }
     }
 
-    // Build accurate source metadata.
     const activeSources = Object.entries(sourceBreakdown)
       .filter(([, total]) => total > 0)
       .map(([source]) => source);
 
-    const source =
-      activeSources.length > 0
-        ? activeSources.join("+")
-        : "fallback";
-
     const response = {
+      success: questions.length > 0,
       questions: questions.slice(0, safeCount),
-      source,
+      source: activeSources.join("+") || "none",
       sourceBreakdown,
       category: normalizedCategory,
       difficulty: normalizedDifficulty,
+      requestedCount: safeCount,
+      returnedCount: questions.length,
     };
 
-    if (sourceBreakdown.gemini > 0) {
+    if (model && sourceBreakdown.gemini > 0) {
       response.model = model;
     }
 
@@ -281,11 +261,19 @@ export async function handleQuiz(req, res, next) {
       response.warning = warnings.join(" | ");
     }
 
+    if (questions.length === 0) {
+      return res.status(503).json({
+        ...response,
+        message: "All question providers failed to generate questions.",
+      });
+    }
+
     return res.json(response);
   } catch (error) {
     next(error);
   }
 }
+
 
 
 export async function handleHealth(req, res, next) {

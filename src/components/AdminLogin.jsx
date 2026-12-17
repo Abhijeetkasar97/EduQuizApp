@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Lock, Mail, ShieldCheck } from 'lucide-react';
-
+import { useAuth } from '../context/AuthContext';
 function AdminLogin() {
+  const { login, logout } = useAuth();
   const navigate = useNavigate();
   const [formData, setFormData] = useState({
     email: '',
@@ -10,17 +11,26 @@ function AdminLogin() {
   });
   const [error, setError] = useState('');
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
 
-    // Check for specific admin credentials
-    if (formData.email === 'abhijeetkasar97@gmail.com' && formData.password === 'Nath@12345') {
-      // Store admin session
-      sessionStorage.setItem('isAdmin', 'true');
+    try {
+      const authenticatedUser = await login({
+        email: formData.email.trim(),
+        password: formData.password,
+      });
+
+      if (authenticatedUser.role !== 'admin') {
+        logout();
+        setError('Access denied. Admin account required.');
+        return;
+      }
+
       navigate('/admin-panel');
-    } else {
-      setError('Invalid admin credentials. Access denied.');
+    } catch (error) {
+      console.error('Admin login error:', error);
+      setError(error.message || 'Invalid admin credentials.');
     }
   };
 
@@ -35,20 +45,20 @@ function AdminLogin() {
             <ShieldCheck className="w-16 h-16 text-teal-400" />
           </div>
         </div>
-        
+
         <h2 className="text-3xl font-bold text-center mb-2 text-white">
           Admin Access
         </h2>
         <p className="text-center text-gray-300 mb-8">
           Please enter your admin credentials
         </p>
-        
+
         {error && (
           <div className="mb-6 p-4 rounded-lg bg-red-500/20 border border-red-500/50 text-red-100">
             {error}
           </div>
         )}
-        
+
         <form onSubmit={handleSubmit} className="space-y-6">
           <div>
             <label className="block text-sm font-medium text-gray-300 mb-1">
