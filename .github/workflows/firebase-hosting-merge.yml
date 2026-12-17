@@ -1,6 +1,4 @@
 
-# Deploy production build to Firebase Hosting
-
 name: Deploy to Firebase Hosting on merge
 
 on:
@@ -19,7 +17,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v5
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
 
       - name: Install dependencies
